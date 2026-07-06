@@ -1,0 +1,33 @@
+import { supabase } from '../config/supabase.js';
+
+const PUBLIC_COLUMNS = 'id, name, email, role, created_at';
+
+export async function findUserByEmail(email) {
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('email', email)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function findUserById(id) {
+  const { data, error } = await supabase
+    .from('users')
+    .select(PUBLIC_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function createUser({ name, email, passwordHash, role = 'user' }) {
+  const { data, error } = await supabase
+    .from('users')
+    .insert({ name, email, password_hash: passwordHash, role })
+    .select(PUBLIC_COLUMNS)
+    .single();
+  if (error) throw error;
+  return data;
+}

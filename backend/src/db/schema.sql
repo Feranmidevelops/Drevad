@@ -5,7 +5,11 @@
 
 create extension if not exists "pgcrypto";
 
-create type user_role as enum ('user', 'admin');
+-- 'super_admin' can invite 'sales_admin' / 'finance_admin' accounts.
+-- Core permission differences between sales_admin and finance_admin are
+-- deliberately not modeled yet - both currently pass requireAdmin the same
+-- way as super_admin. Category-specific restrictions come later.
+create type user_role as enum ('user', 'super_admin', 'sales_admin', 'finance_admin');
 create type order_status as enum ('pending', 'processing', 'shipped', 'delivered', 'cancelled');
 
 create table users (
@@ -65,9 +69,22 @@ create table order_items (
   quantity integer not null check (quantity > 0)
 );
 
+create table admin_invites (
+  id uuid primary key default gen_random_uuid(),
+  email text not null,
+  role user_role not null check (role in ('sales_admin', 'finance_admin')),
+  invited_by uuid not null references users(id) on delete cascade,
+  token_hash text not null unique,
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'expired', 'revoked')),
+  expires_at timestamptz not null,
+  accepted_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
 create index idx_cart_items_user_id on cart_items(user_id);
 create index idx_orders_user_id on orders(user_id);
 create index idx_order_items_order_id on order_items(order_id);
+create index idx_admin_invites_email on admin_invites(email);
 
 -- Row Level Security stays OFF for these tables from the client's perspective
 -- because only the backend (using the service role key) talks to Postgres.
@@ -78,5 +95,6 @@ alter table products enable row level security;
 alter table cart_items enable row level security;
 alter table orders enable row level security;
 alter table order_items enable row level security;
+alter table admin_invites enable row level security;
 -- No policies are created, so only the service role (which bypasses RLS)
 -- can read/write. The Express backend is the sole gatekeeper.
