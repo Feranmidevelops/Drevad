@@ -1,10 +1,10 @@
 
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Calendar, Lock } from 'lucide-react';
 import Header from '../components/Header';
 import { api, ApiError } from '../lib/api';
 import { useCart } from '../context/CartContext';
+import { loadPaystackScript, openPaystackPopup } from '../lib/paystack';
 
 export default function CheckoutPaymentPage() {
   const navigate = useNavigate();
@@ -12,6 +12,8 @@ export default function CheckoutPaymentPage() {
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [reconcileOrderId, setReconcileOrderId] = useState(null);
+  const [reconciling, setReconciling] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -20,10 +22,6 @@ export default function CheckoutPaymentPage() {
     zipCode: '',
     mobileNumber: '',
     emailAddress: '',
-    cardholderName: '',
-    cardNumber: '',
-    expiryDate: '',
-    cvv: '',
   });
 
   const { items, subtotal, shipping } = cart;
@@ -35,8 +33,84 @@ export default function CheckoutPaymentPage() {
     });
   };
 
+  // A failed /payments/verify call doesn't necessarily mean the charge
+  // failed - the request can drop on the way back after the server already
+  // settled it. Re-fetching the order's real payment_status is the only way
+  // to tell the difference between "actually failed" and "we just lost the
+  // response", so a lost response never strands a shopper who was charged.
+  const checkPaymentStatus = async (orderId) => {
+    try {
+      const { order } = await api.get(`/orders/${orderId}`);
+      return order.payment_status;
+    } catch {
+      return null;
+    }
+  };
+
+  const handleCheckStatus = async () => {
+    if (!reconcileOrderId) return;
+    setReconciling(true);
+    try {
+      const status = await checkPaymentStatus(reconcileOrderId);
+      if (status === 'paid') {
+        navigate(`/order-confirmation/${reconcileOrderId}`);
+        return;
+      }
+      setError('Still not confirmed. If you were charged, this will resolve automatically shortly - otherwise please try again.');
+    } finally {
+      setReconciling(false);
+    }
+  };
+
+  // The Paystack popup collects card details itself - our form never sees
+  // them. The amount it charges always comes from /payments/initialize's
+  // response, which derives it from the order's own server-stored total.
+  const payWithPaystack = (orderId) =>
+    new Promise((resolve, reject) => {
+      api
+        .post('/payments/initialize', { orderId })
+        .then((init) => loadPaystackScript().then(() => init))
+        .then((init) => {
+          openPaystackPopup({
+            publicKey: init.publicKey,
+            email: init.email,
+            amount: init.amount,
+            currency: init.currency,
+            reference: init.reference,
+            onSuccess: (reference) => {
+              api
+                .post('/payments/verify', { reference })
+                .then(() => {
+                  navigate(`/order-confirmation/${orderId}`);
+                  resolve();
+                })
+                .catch(async () => {
+                  const status = await checkPaymentStatus(orderId);
+                  if (status === 'paid') {
+                    navigate(`/order-confirmation/${orderId}`);
+                    resolve();
+                    return;
+                  }
+                  setError('Payment could not be confirmed. Check below before trying again.');
+                  setReconcileOrderId(orderId);
+                  resolve();
+                });
+            },
+            onClose: () => {
+              // Popup dismissed without paying - release the stock reserved
+              // at order creation instead of leaving it stranded.
+              api.post(`/orders/${orderId}/cancel`).catch(() => {});
+              setError('Payment was not completed, so the order was cancelled. Please try again.');
+              resolve();
+            },
+          });
+        })
+        .catch(reject);
+    });
+
   const handlePay = async () => {
     setError('');
+    setReconcileOrderId(null);
     setSubmitting(true);
     try {
       const { order } = await api.post('/orders', {
@@ -48,7 +122,12 @@ export default function CheckoutPaymentPage() {
         couponCode: coupon?.code,
       });
       await refreshCart();
-      navigate(`/order-confirmation/${order.id}`);
+
+      if (paymentMethod === 'card') {
+        await payWithPaystack(order.id);
+      } else {
+        navigate(`/order-confirmation/${order.id}`);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     } finally {
@@ -106,7 +185,7 @@ export default function CheckoutPaymentPage() {
                       </div>
                     </div>
                     <div className="text-lg font-bold text-gray-900">
-                      ${item.lineTotal.toFixed(2)}
+                      ₦{item.lineTotal.toFixed(2)}
                     </div>
                   </div>
                 ))}
@@ -233,7 +312,16 @@ export default function CheckoutPaymentPage() {
 
               {error && (
                 <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">
-                  {error}
+                  <p>{error}</p>
+                  {reconcileOrderId && (
+                    <button
+                      onClick={handleCheckStatus}
+                      disabled={reconciling}
+                      className="press mt-2 text-red-700 underline font-medium disabled:opacity-60"
+                    >
+                      {reconciling ? 'Checking…' : 'Check payment status'}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -268,77 +356,9 @@ export default function CheckoutPaymentPage() {
                 </div>
               </div>
 
-              {/* Card Information - collected for later gateway integration; not processed yet */}
               {paymentMethod === 'card' && (
-                <div className="mb-6">
-                  <h4 className="text-sm font-semibold text-gray-900 mb-4">
-                    Enter Card Information
-                  </h4>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Cardholder Name
-                      </label>
-                      <input
-                        type="text"
-                        name="cardholderName"
-                        placeholder="Name on card"
-                        value={formData.cardholderName}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Card Number
-                      </label>
-                      <input
-                        type="text"
-                        name="cardNumber"
-                        placeholder="0000 0000 0000 0000"
-                        value={formData.cardNumber}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Expiry Date
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            name="expiryDate"
-                            placeholder="MM/YYYY"
-                            value={formData.expiryDate}
-                            onChange={handleInputChange}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent pr-10"
-                          />
-                          <Calendar className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          CVV
-                        </label>
-                        <div className="relative">
-                          <input
-                            type="text"
-                            name="cvv"
-                            placeholder="123"
-                            value={formData.cvv}
-                            onChange={handleInputChange}
-                            maxLength="3"
-                            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent pr-10"
-                          />
-                          <Lock className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div className="mb-6 bg-teal-50 border border-teal-200 rounded-md px-4 py-3 text-sm text-teal-900">
+                  You'll enter your card details securely via Paystack in the next step.
                 </div>
               )}
 
@@ -346,28 +366,28 @@ export default function CheckoutPaymentPage() {
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Sub Total</span>
-                  <span className="font-medium text-gray-900">${subtotal.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{subtotal.toFixed(2)}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-sm text-teal-700">
                     <span>Discount {coupon && `(${coupon.code})`}</span>
-                    <span className="font-medium">-${discount.toFixed(2)}</span>
+                    <span className="font-medium">-₦{discount.toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax (10%)</span>
-                  <span className="font-medium text-gray-900">${discountedTax.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{discountedTax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Shipping</span>
-                  <span className="font-medium text-gray-900">${shipping.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{shipping.toFixed(2)}</span>
                 </div>
               </div>
 
               {/* Total */}
               <div className="flex justify-between text-base font-bold text-gray-900 pt-4 border-t border-gray-200 mb-6">
                 <span>Total</span>
-                <span>${discountedTotal.toFixed(2)}</span>
+                <span>₦{discountedTotal.toFixed(2)}</span>
               </div>
 
               {/* Pay Button */}
@@ -376,7 +396,7 @@ export default function CheckoutPaymentPage() {
                 disabled={submitting || items.length === 0}
                 className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
               >
-                {submitting ? 'Processing…' : `Pay $${discountedTotal.toFixed(2)}`}
+                {submitting ? 'Processing…' : `Pay ₦${discountedTotal.toFixed(2)}`}
               </button>
             </div>
           </div>

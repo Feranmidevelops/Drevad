@@ -53,3 +53,9 @@ export async function updateUserPassword(id, passwordHash) {
   const { error } = await supabase.from('users').update({ password_hash: passwordHash }).eq('id', id);
   if (error) throw error;
 }
+
+export async function findUsersByRole(roles) {
+  const { data, error } = await supabase.from('users').select(PUBLIC_COLUMNS).in('role', roles);
+  if (error) throw error;
+  return data;
+}

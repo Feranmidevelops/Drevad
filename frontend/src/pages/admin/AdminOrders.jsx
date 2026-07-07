@@ -15,6 +15,13 @@ const STATUS_STYLES = {
   cancelled: 'bg-gray-200 text-gray-600',
 };
 
+const PAYMENT_STATUS_STYLES = {
+  pending: 'bg-yellow-100 text-yellow-700',
+  paid: 'bg-teal-100 text-teal-700',
+  failed: 'bg-red-100 text-red-700',
+  cancelled: 'bg-gray-200 text-gray-600',
+};
+
 export default function AdminOrders() {
   const { user } = useAuth();
   const toast = useToast();
@@ -60,23 +67,37 @@ export default function AdminOrders() {
               <th className="px-4 py-3 font-medium">Items</th>
               <th className="px-4 py-3 font-medium">Total</th>
               <th className="px-4 py-3 font-medium">Placed</th>
+              <th className="px-4 py-3 font-medium">Payment</th>
               <th className="px-4 py-3 font-medium">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {loading && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
             )}
             {!loading && orders.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">No orders yet.</td></tr>
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">No orders yet.</td></tr>
             )}
             {orders.map((order) => (
               <tr key={order.id}>
                 <td className="px-4 py-3 font-mono text-xs text-gray-600">{order.id.slice(0, 8).toUpperCase()}</td>
                 <td className="px-4 py-3 text-gray-900">{order.delivery_name}</td>
                 <td className="px-4 py-3 text-gray-600">{order.items.length}</td>
-                <td className="px-4 py-3 text-gray-900 font-medium">${Number(order.total).toFixed(2)}</td>
+                <td className="px-4 py-3 text-gray-900 font-medium">₦{Number(order.total).toFixed(2)}</td>
                 <td className="px-4 py-3 text-gray-600">{new Date(order.created_at).toLocaleDateString()}</td>
+                <td className="px-4 py-3">
+                  {order.payment_method === 'card' ? (
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${
+                        PAYMENT_STATUS_STYLES[order.payment_status] || 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {order.payment_status}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-400">—</span>
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   {canUpdateStatus ? (
                     <select

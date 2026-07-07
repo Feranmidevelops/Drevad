@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
@@ -12,6 +13,8 @@ import reviewRoutes from './routes/review.routes.js';
 import wishlistRoutes from './routes/wishlist.routes.js';
 import couponRoutes from './routes/coupon.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
+import paymentRoutes from './routes/payment.routes.js';
+import { webhook as paystackWebhook } from './controllers/payment.controller.js';
 
 export function createApp() {
   const app = express();
@@ -23,7 +26,14 @@ export function createApp() {
       credentials: true,
     })
   );
+
+  // Must be registered before express.json() - the HMAC signature Paystack
+  // sends is computed over the exact raw request bytes, so this route needs
+  // the unparsed body instead of the JSON-parsed one every other route gets.
+  app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), paystackWebhook);
+
   app.use(express.json());
+  app.use(cookieParser());
   app.use(
     rateLimit({
       windowMs: 15 * 60 * 1000,
@@ -44,6 +54,7 @@ export function createApp() {
   app.use('/api/wishlist', wishlistRoutes);
   app.use('/api/coupons', couponRoutes);
   app.use('/api/uploads', uploadRoutes);
+  app.use('/api/payments', paymentRoutes);
 
   app.use(notFound);
   app.use(errorHandler);
