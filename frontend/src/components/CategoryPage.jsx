@@ -287,7 +287,7 @@ export default function CategoryPage({ category, searchQuery }) {
                     <h3 className="text-gray-900 font-medium mb-2 text-sm">
                       {product.name}
                     </h3>
-                    <p className="text-lg font-bold text-gray-900 mb-2">${Number(product.price).toFixed(2)}</p>
+                    <p className="text-lg font-bold text-gray-900 mb-2">₦{Number(product.price).toFixed(2)}</p>
                     <div className="flex items-center mb-3">
                       <div className="flex items-center text-yellow-400 mr-2">
                         <Star className="w-4 h-4 fill-current" />

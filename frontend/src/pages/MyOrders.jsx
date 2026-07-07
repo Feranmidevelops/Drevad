@@ -68,7 +68,7 @@ export default function MyOrdersPage() {
 
               <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                 <p className="text-sm text-gray-600">
-                  {order.items.length} item{order.items.length === 1 ? '' : 's'} · ${Number(order.total).toFixed(2)}
+                  {order.items.length} item{order.items.length === 1 ? '' : 's'} · ₦{Number(order.total).toFixed(2)}
                 </p>
                 <div className="space-x-4">
                   <Link to={`/track-order/${order.id}`} className="text-teal-600 hover:text-teal-700 text-sm font-medium">

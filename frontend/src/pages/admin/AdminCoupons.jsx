@@ -193,7 +193,7 @@ export default function AdminCoupons() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Discount value {form.discountType === 'percent' ? '(%)' : '($)'}
+                Discount value {form.discountType === 'percent' ? '(%)' : '(₦)'}
               </label>
               <input
                 type="number"
@@ -207,7 +207,7 @@ export default function AdminCoupons() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Minimum order amount ($)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Minimum order amount (₦)</label>
               <input
                 type="number"
                 step="0.01"
@@ -295,9 +295,9 @@ export default function AdminCoupons() {
               <tr key={coupon.id}>
                 <td className="px-4 py-3 font-mono font-medium text-gray-900">{coupon.code}</td>
                 <td className="px-4 py-3 text-gray-600">
-                  {coupon.discount_type === 'percent' ? `${Number(coupon.discount_value)}%` : `$${Number(coupon.discount_value).toFixed(2)}`}
+                  {coupon.discount_type === 'percent' ? `${Number(coupon.discount_value)}%` : `₦${Number(coupon.discount_value).toFixed(2)}`}
                 </td>
-                <td className="px-4 py-3 text-gray-600">${Number(coupon.min_order_amount).toFixed(2)}</td>
+                <td className="px-4 py-3 text-gray-600">₦{Number(coupon.min_order_amount).toFixed(2)}</td>
                 <td className="px-4 py-3 text-gray-600">
                   {coupon.times_used}{coupon.max_uses !== null ? ` / ${coupon.max_uses}` : ''}
                 </td>

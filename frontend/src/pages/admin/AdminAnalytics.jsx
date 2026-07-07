@@ -36,7 +36,7 @@ function RevenueChart({ data }) {
             <div key={d.date} className="relative flex-1 flex flex-col items-center justify-end h-full">
               {hovered === i && (
                 <div className="absolute -top-9 z-10 whitespace-nowrap bg-gray-900 text-white text-xs rounded-md px-2 py-1 pointer-events-none">
-                  <span className="font-semibold">${d.revenue.toFixed(2)}</span>
+                  <span className="font-semibold">₦{d.revenue.toFixed(2)}</span>
                   <span className="text-gray-300 ml-1">{new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                 </div>
               )}
@@ -156,7 +156,7 @@ export default function AdminAnalytics() {
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Analytics</h1>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatTile label="Total revenue" value={`$${stats.totalRevenue.toFixed(2)}`} />
+        <StatTile label="Total revenue" value={`₦${stats.totalRevenue.toFixed(2)}`} />
         <StatTile label="Total orders" value={stats.totalOrders} />
         <div className="bg-white rounded-lg shadow-sm p-5 col-span-2">
           <p className="text-sm text-gray-500 mb-2">Orders by status</p>

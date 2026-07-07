@@ -256,7 +256,7 @@ export default function AdminProducts() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Price ($)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Price (₦)</label>
               <input
                 type="number"
                 step="0.01"
@@ -452,7 +452,7 @@ export default function AdminProducts() {
                 </td>
                 <td className="px-4 py-3 font-medium text-gray-900">{product.name}</td>
                 <td className="px-4 py-3 text-gray-600">{product.category || '—'}</td>
-                <td className="px-4 py-3 text-gray-900">${Number(product.price).toFixed(2)}</td>
+                <td className="px-4 py-3 text-gray-900">₦{Number(product.price).toFixed(2)}</td>
                 <td className="px-4 py-3">
                   <span className={product.quantity === 0 ? 'text-red-600 font-medium' : 'text-gray-900'}>
                     {product.quantity}
