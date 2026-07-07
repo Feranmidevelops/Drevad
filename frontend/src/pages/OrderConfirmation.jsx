@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Check, Package, Truck, CheckCircle2, Mail } from 'lucide-react';
 import Header from '../components/Header';
 import { api } from '../lib/api';
@@ -8,16 +8,44 @@ export default function OrderConfirmationPage() {
   const navigate = useNavigate();
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
+  const [status, setStatus] = useState('loading');
+
+  const fetchOrder = () =>
+    api
+      .get(`/orders/${orderId}`)
+      .then(({ order }) => {
+        setOrder(order);
+        setStatus('success');
+      })
+      .catch(() => setStatus('error'));
 
   useEffect(() => {
-    api.get(`/orders/${orderId}`).then(({ order }) => setOrder(order)).catch(() => setOrder(null));
+    fetchOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
-  if (!order) {
+  if (status !== 'success') {
     return (
       <div className="min-h-screen bg-gray-50">
         <Header />
-        <p className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-gray-600">Loading order…</p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          {status === 'error' ? (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center max-w-md">
+              <p className="text-red-700 mb-3">Couldn't load this order. Please check your connection.</p>
+              <button
+                onClick={() => {
+                  setStatus('loading');
+                  fetchOrder();
+                }}
+                className="press bg-white border border-red-300 text-red-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-red-50"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="text-gray-600">Loading order…</p>
+          )}
+        </div>
       </div>
     );
   }
@@ -30,7 +58,7 @@ export default function OrderConfirmationPage() {
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center text-sm text-gray-600">
-            <a href="#" className="text-teal-600 hover:text-teal-700">Home</a>
+            <Link to="/" className="text-teal-600 hover:text-teal-700">Home</Link>
             <span className="mx-2">/</span>
             <span className="text-gray-900">Order Confirmation</span>
           </div>
@@ -90,6 +118,12 @@ export default function OrderConfirmationPage() {
                   <span>Sub Total</span>
                   <span className="font-medium text-gray-900">${order.subtotal.toFixed(2)}</span>
                 </div>
+                {Number(order.discount) > 0 && (
+                  <div className="flex justify-between text-sm text-teal-700">
+                    <span>Discount {order.coupon_code && `(${order.coupon_code})`}</span>
+                    <span className="font-medium">-${Number(order.discount).toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax</span>
                   <span className="font-medium text-gray-900">${order.tax.toFixed(2)}</span>
@@ -144,13 +178,13 @@ export default function OrderConfirmationPage() {
               <div className="space-y-3">
                 <button
                   onClick={() => navigate(`/track-order/${order.id}`)}
-                  className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-lg font-medium transition-colors"
+                  className="press w-full bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-lg font-medium transition-colors"
                 >
                   Track your order
                 </button>
                 <button
                   onClick={() => navigate('/')}
-                  className="w-full border-2 border-gray-300 text-gray-700 hover:bg-gray-50 py-3 rounded-lg font-medium transition-colors"
+                  className="press w-full border-2 border-gray-300 text-gray-700 hover:bg-gray-50 py-3 rounded-lg font-medium transition-colors"
                 >
                   Continue Shopping
                 </button>

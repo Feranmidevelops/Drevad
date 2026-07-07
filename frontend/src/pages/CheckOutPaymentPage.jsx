@@ -1,6 +1,6 @@
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Calendar, Lock } from 'lucide-react';
 import Header from '../components/Header';
 import { api, ApiError } from '../lib/api';
@@ -8,7 +8,7 @@ import { useCart } from '../context/CartContext';
 
 export default function CheckoutPaymentPage() {
   const navigate = useNavigate();
-  const { cart, refreshCart } = useCart();
+  const { cart, refreshCart, coupon, discount, discountedTax, discountedTotal } = useCart();
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -26,7 +26,7 @@ export default function CheckoutPaymentPage() {
     cvv: '',
   });
 
-  const { items, subtotal, tax, shipping, total } = cart;
+  const { items, subtotal, shipping } = cart;
 
   const handleInputChange = (e) => {
     setFormData({
@@ -45,6 +45,7 @@ export default function CheckoutPaymentPage() {
         deliveryAddress: `${formData.address}, ${formData.cityTown} ${formData.zipCode}`.trim(),
         deliveryEmail: formData.emailAddress,
         paymentMethod,
+        couponCode: coupon?.code,
       });
       await refreshCart();
       navigate(`/order-confirmation/${order.id}`);
@@ -63,9 +64,9 @@ export default function CheckoutPaymentPage() {
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center text-sm text-gray-600">
-            <a href="#" className="text-teal-600 hover:text-teal-700">Home</a>
+            <Link to="/" className="text-teal-600 hover:text-teal-700">Home</Link>
             <span className="mx-2">/</span>
-            <a href="#" className="text-teal-600 hover:text-teal-700">Cart</a>
+            <Link to="/cart" className="text-teal-600 hover:text-teal-700">Cart</Link>
             <span className="mx-2">/</span>
             <span className="text-gray-900">Checkout</span>
           </div>
@@ -347,9 +348,15 @@ export default function CheckoutPaymentPage() {
                   <span>Sub Total</span>
                   <span className="font-medium text-gray-900">${subtotal.toFixed(2)}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-sm text-teal-700">
+                    <span>Discount {coupon && `(${coupon.code})`}</span>
+                    <span className="font-medium">-${discount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax (10%)</span>
-                  <span className="font-medium text-gray-900">${tax.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">${discountedTax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Shipping</span>
@@ -360,16 +367,16 @@ export default function CheckoutPaymentPage() {
               {/* Total */}
               <div className="flex justify-between text-base font-bold text-gray-900 pt-4 border-t border-gray-200 mb-6">
                 <span>Total</span>
-                <span>${total.toFixed(2)}</span>
+                <span>${discountedTotal.toFixed(2)}</span>
               </div>
 
               {/* Pay Button */}
               <button
                 onClick={handlePay}
                 disabled={submitting || items.length === 0}
-                className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
+                className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
               >
-                {submitting ? 'Processing…' : `Pay $${total.toFixed(2)}`}
+                {submitting ? 'Processing…' : `Pay $${discountedTotal.toFixed(2)}`}
               </button>
             </div>
           </div>

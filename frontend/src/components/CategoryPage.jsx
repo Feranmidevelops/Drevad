@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Heart, Star, ShoppingBag, ChevronLeft, ChevronRight } from 'lucide-react';
 import Header from './Header';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
+import { useToast } from '../context/ToastContext';
 
 const CATEGORY_LINKS = [
   { name: 'Electronics', path: '/electronics' },
@@ -27,18 +29,23 @@ export default function CategoryPage({ category, searchQuery }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { addToCart } = useCart();
+  const { isWishlisted, addToWishlist, removeFromWishlist } = useWishlist();
+  const toast = useToast();
 
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState('newest');
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState('loading');
 
   const [priceMinInput, setPriceMinInput] = useState('');
   const [priceMaxInput, setPriceMaxInput] = useState('');
   const [appliedMinPrice, setAppliedMinPrice] = useState('');
   const [appliedMaxPrice, setAppliedMaxPrice] = useState('');
+
+  const [busyIds, setBusyIds] = useState(new Set());
+  const [wishlistBusyIds, setWishlistBusyIds] = useState(new Set());
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -56,31 +63,43 @@ export default function CategoryPage({ category, searchQuery }) {
         setProducts(res.products);
         setTotal(res.total);
         setTotalPages(res.totalPages);
+        setStatus('success');
       })
       .catch(() => {
         setProducts([]);
         setTotal(0);
         setTotalPages(1);
-      })
-      .finally(() => setLoading(false));
+        setStatus('error');
+      });
   }, [category, searchQuery, sort, page, appliedMinPrice, appliedMaxPrice]);
+
+  const hasPriceFilter = appliedMinPrice !== '' || appliedMaxPrice !== '';
+
+  const clearFilters = () => {
+    setStatus('loading');
+    setPage(1);
+    setPriceMinInput('');
+    setPriceMaxInput('');
+    setAppliedMinPrice('');
+    setAppliedMaxPrice('');
+  };
 
   const applyPriceFilter = (e) => {
     e.preventDefault();
-    setLoading(true);
+    setStatus('loading');
     setPage(1);
     setAppliedMinPrice(priceMinInput);
     setAppliedMaxPrice(priceMaxInput);
   };
 
   const handleSortChange = (e) => {
-    setLoading(true);
+    setStatus('loading');
     setPage(1);
     setSort(e.target.value);
   };
 
   const goToPage = (nextPage) => {
-    setLoading(true);
+    setStatus('loading');
     setPage(nextPage);
   };
 
@@ -89,7 +108,38 @@ export default function CategoryPage({ category, searchQuery }) {
       navigate('/login');
       return;
     }
-    addToCart(productId, 1).catch((err) => alert(err.message));
+    if (busyIds.has(productId)) return;
+    setBusyIds((prev) => new Set(prev).add(productId));
+    addToCart(productId, 1)
+      .then(() => toast.success('Added to cart'))
+      .catch((err) => toast.error(err.message))
+      .finally(() =>
+        setBusyIds((prev) => {
+          const next = new Set(prev);
+          next.delete(productId);
+          return next;
+        })
+      );
+  };
+
+  const handleToggleWishlist = (productId) => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (wishlistBusyIds.has(productId)) return;
+    setWishlistBusyIds((prev) => new Set(prev).add(productId));
+    const wasWishlisted = isWishlisted(productId);
+    (wasWishlisted ? removeFromWishlist(productId) : addToWishlist(productId))
+      .then(() => toast.success(wasWishlisted ? 'Removed from wishlist' : 'Added to wishlist'))
+      .catch((err) => toast.error(err.message))
+      .finally(() =>
+        setWishlistBusyIds((prev) => {
+          const next = new Set(prev);
+          next.delete(productId);
+          return next;
+        })
+      );
   };
 
   const heading = searchQuery ? `Search results for "${searchQuery}"` : category;
@@ -102,7 +152,7 @@ export default function CategoryPage({ category, searchQuery }) {
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center text-sm text-gray-600">
-            <a onClick={() => navigate('/')} href="#" className="text-teal-600 hover:text-teal-700">Home</a>
+            <Link to="/" className="text-teal-600 hover:text-teal-700">Home</Link>
             <span className="mx-2">/</span>
             <span className="text-gray-900">{heading}</span>
           </div>
@@ -111,24 +161,23 @@ export default function CategoryPage({ category, searchQuery }) {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-12 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Sidebar */}
-          <aside className="col-span-3">
+          <aside className="lg:col-span-3">
             {/* Categories */}
             <div className="bg-white rounded-lg p-6 mb-6">
               <h2 className="text-lg font-bold text-gray-900 mb-4">Categories</h2>
               <ul className="space-y-3">
                 {CATEGORY_LINKS.map((link) => (
                   <li key={link.name}>
-                    <a
-                      onClick={() => navigate(link.path)}
-                      href="#"
+                    <Link
+                      to={link.path}
                       className={`text-sm ${
                         link.name === category ? 'text-teal-600 font-semibold' : 'text-gray-700 hover:text-teal-600'
                       }`}
                     >
                       {link.name}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -158,7 +207,7 @@ export default function CategoryPage({ category, searchQuery }) {
               </div>
               <button
                 type="submit"
-                className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md text-sm font-medium transition-colors"
+                className="press w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md text-sm font-medium transition-colors"
               >
                 Apply
               </button>
@@ -166,10 +215,10 @@ export default function CategoryPage({ category, searchQuery }) {
           </aside>
 
           {/* Products Grid */}
-          <main className="col-span-9">
+          <main className="lg:col-span-9">
             <div className="flex items-center justify-between mb-6">
               <p className="text-sm text-gray-600">
-                {loading ? 'Loading…' : `${total} product${total === 1 ? '' : 's'} found`}
+                {status === 'loading' ? 'Loading…' : `${total} product${total === 1 ? '' : 's'} found`}
               </p>
               <select
                 value={sort}
@@ -182,11 +231,33 @@ export default function CategoryPage({ category, searchQuery }) {
               </select>
             </div>
 
-            {!loading && products.length === 0 && (
-              <p className="text-gray-500">No products match your filters.</p>
+            {status === 'error' && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center mb-6">
+                <p className="text-red-700 mb-3">Couldn't load products. Please check your connection.</p>
+                <button
+                  onClick={() => setStatus('loading')}
+                  className="press bg-white border border-red-300 text-red-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-red-50"
+                >
+                  Try again
+                </button>
+              </div>
             )}
 
-            <div className="grid grid-cols-3 gap-6">
+            {status === 'success' && products.length === 0 && (
+              <div className="text-center py-8">
+                <p className="text-gray-500 mb-3">No products match your filters.</p>
+                {hasPriceFilter && (
+                  <button
+                    onClick={clearFilters}
+                    className="press text-teal-600 hover:text-teal-700 font-medium text-sm"
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {products.map((product) => (
                 <div
                   key={product.id}
@@ -195,10 +266,11 @@ export default function CategoryPage({ category, searchQuery }) {
                 >
                   {/* Wishlist Icon */}
                   <button
-                    onClick={(e) => e.stopPropagation()}
-                    className="absolute top-3 right-3 z-10 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100"
+                    onClick={(e) => { e.stopPropagation(); handleToggleWishlist(product.id); }}
+                    disabled={wishlistBusyIds.has(product.id)}
+                    className="press absolute top-3 right-3 z-10 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100 disabled:opacity-50"
                   >
-                    <Heart className="w-4 h-4 text-gray-600" />
+                    <Heart className={`w-4 h-4 ${isWishlisted(product.id) ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} />
                   </button>
 
                   {/* Product Image */}
@@ -225,8 +297,8 @@ export default function CategoryPage({ category, searchQuery }) {
                     </div>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleAddToCart(product.id); }}
-                      disabled={product.quantity === 0}
-                      className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                      disabled={product.quantity === 0 || busyIds.has(product.id)}
+                      className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
                     >
                       <ShoppingBag className="w-4 h-4" />
                       <span className="text-sm font-medium">{product.quantity === 0 ? 'Out of Stock' : 'Add to Cart'}</span>
@@ -242,7 +314,7 @@ export default function CategoryPage({ category, searchQuery }) {
                 <button
                   onClick={() => goToPage(Math.max(1, page - 1))}
                   disabled={page === 1}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
+                  className="press px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   <span>Previous</span>
@@ -251,7 +323,7 @@ export default function CategoryPage({ category, searchQuery }) {
                 <button
                   onClick={() => goToPage(Math.min(totalPages, page + 1))}
                   disabled={page === totalPages}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
+                  className="press px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-4 h-4" />
@@ -264,61 +336,11 @@ export default function CategoryPage({ category, searchQuery }) {
 
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-300 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
-            <div>
-              <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl mb-6">
-                R
-              </div>
-              <p className="text-gray-400 mb-4">
-                Be the first to receive all the recent updates, articles and valuable materials.
-              </p>
-              <div className="flex max-w-md">
-                <input
-                  type="email"
-                  placeholder="Email address"
-                  className="flex-1 px-4 py-3 bg-gray-800 border border-gray-700 rounded-l-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-white"
-                />
-                <button className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-3 rounded-r-md font-medium transition-colors">
-                  Subscribe
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-8">
-              <div>
-                <h4 className="text-white font-semibold mb-4">Company</h4>
-                <ul className="space-y-2">
-                  <li><a href="#" className="hover:text-teal-400">About</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Security</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Blog</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Careers</a></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-white font-semibold mb-4">Help</h4>
-                <ul className="space-y-2">
-                  <li><a href="#" className="hover:text-teal-400">Support</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Shipping</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Returns</a></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-white font-semibold mb-4">Legal</h4>
-                <ul className="space-y-2">
-                  <li><a href="#" className="hover:text-teal-400">Terms</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Privacy</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Cookies</a></li>
-                </ul>
-              </div>
-            </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl mb-6">
+            R
           </div>
-
-          <div className="border-t border-gray-800 pt-8">
-            <p className="text-center text-gray-500 text-sm">
-              © 2023 Rayna. All rights reserved.
-            </p>
-          </div>
+          <p className="text-center text-gray-500 text-sm">© 2023 Rayna. All rights reserved.</p>
         </div>
       </footer>
     </div>

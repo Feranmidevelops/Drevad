@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { CheckCircle2, Clock, Truck, CheckCircle } from 'lucide-react';
 import Header from '../components/Header';
 import { api } from '../lib/api';
@@ -21,16 +21,44 @@ const STEP_ICONS = {
 export default function OrderTrackingPage() {
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
+  const [status, setStatus] = useState('loading');
+
+  const fetchOrder = () =>
+    api
+      .get(`/orders/${orderId}`)
+      .then(({ order }) => {
+        setOrder(order);
+        setStatus('success');
+      })
+      .catch(() => setStatus('error'));
 
   useEffect(() => {
-    api.get(`/orders/${orderId}`).then(({ order }) => setOrder(order)).catch(() => setOrder(null));
+    fetchOrder();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
-  if (!order) {
+  if (status !== 'success') {
     return (
       <div className="min-h-screen bg-gray-50">
         <Header />
-        <p className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-gray-600">Loading order…</p>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          {status === 'error' ? (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center max-w-md">
+              <p className="text-red-700 mb-3">Couldn't load this order. Please check your connection.</p>
+              <button
+                onClick={() => {
+                  setStatus('loading');
+                  fetchOrder();
+                }}
+                className="press bg-white border border-red-300 text-red-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-red-50"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="text-gray-600">Loading order…</p>
+          )}
+        </div>
       </div>
     );
   }
@@ -45,7 +73,7 @@ export default function OrderTrackingPage() {
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center text-sm text-gray-600">
-            <a href="#" className="text-teal-600 hover:text-teal-700">Home</a>
+            <Link to="/" className="text-teal-600 hover:text-teal-700">Home</Link>
             <span className="mx-2">/</span>
             <span className="text-gray-900">Order tracking</span>
           </div>
@@ -109,14 +137,6 @@ export default function OrderTrackingPage() {
             </div>
           </div>
 
-          <div className="px-8 pb-8">
-            <p className="text-center text-sm text-gray-600">
-              Need help?{' '}
-              <a href="#" className="text-teal-600 hover:text-teal-700 font-medium">
-                Contact support
-              </a>
-            </p>
-          </div>
         </div>
       </div>
 

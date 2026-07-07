@@ -11,15 +11,19 @@ import GroceriesPage from "./pages/GroceriesPage";
 import SearchResultsPage from "./pages/SearchResults";
 import MyOrdersPage from "./pages/MyOrders";
 import AccountPage from "./pages/Account";
+import WishlistPage from "./pages/Wishlist";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/Login";
 import SignupPage from "./pages/Signup";
 import AcceptInvitePage from "./pages/AcceptInvite";
 import AdminLayout from "./pages/admin/AdminLayout";
+import AdminIndex from "./pages/admin/AdminIndex";
 import AdminProducts from "./pages/admin/AdminProducts";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminInvites from "./pages/admin/AdminInvites";
-import { ProtectedRoute, AdminRoute, SuperAdminRoute } from "./components/ProtectedRoute";
+import AdminCoupons from "./pages/admin/AdminCoupons";
+import AdminAnalytics from "./pages/admin/AdminAnalytics";
+import { ProtectedRoute, AdminRoute, SuperAdminRoute, RequireRole } from "./components/ProtectedRoute";
 
 function App() {
   return (
@@ -81,6 +85,14 @@ function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/wishlist"
+        element={
+          <ProtectedRoute>
+            <WishlistPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/admin"
@@ -90,9 +102,25 @@ function App() {
           </AdminRoute>
         }
       >
-        <Route index element={<AdminProducts />} />
-        <Route path="products" element={<AdminProducts />} />
+        <Route index element={<AdminIndex />} />
+        <Route
+          path="products"
+          element={
+            <RequireRole roles={['super_admin', 'sales_admin']}>
+              <AdminProducts />
+            </RequireRole>
+          }
+        />
         <Route path="orders" element={<AdminOrders />} />
+        <Route path="coupons" element={<AdminCoupons />} />
+        <Route
+          path="analytics"
+          element={
+            <RequireRole roles={['super_admin', 'finance_admin']}>
+              <AdminAnalytics />
+            </RequireRole>
+          }
+        />
         <Route
           path="invites"
           element={

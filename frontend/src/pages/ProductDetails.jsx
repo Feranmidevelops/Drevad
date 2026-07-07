@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Minus, Plus, Star, ShoppingBag, Trash2, Heart } from 'lucide-react';
 import Header from '../components/Header';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 
 const ADMIN_ROLES = ['super_admin', 'sales_admin', 'finance_admin'];
 
@@ -22,32 +24,49 @@ function ProductDetailView({ id }) {
   const { user } = useAuth();
   const { addToCart } = useCart();
   const { isWishlisted, addToWishlist, removeFromWishlist } = useWishlist();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const [product, setProduct] = useState(null);
+  const [status, setStatus] = useState('loading');
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [quantity, setQuantity] = useState(1);
-  const [selectedColor, setSelectedColor] = useState('white');
   const [activeTab, setActiveTab] = useState('description');
   const [myRating, setMyRating] = useState(0);
   const [myComment, setMyComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
+  const [submittingCart, setSubmittingCart] = useState(false);
+  const [submittingWishlist, setSubmittingWishlist] = useState(false);
+  const [deletingReviewId, setDeletingReviewId] = useState(null);
+  const [relatedBusyIds, setRelatedBusyIds] = useState(new Set());
 
   const loadProduct = () => api.get(`/products/${id}`).then(({ product }) => setProduct(product));
   const loadReviews = () => api.get(`/products/${id}/reviews`).then(({ reviews }) => setReviews(reviews));
 
-  // loadProduct/loadReviews close over `id`, which is already the only
-  // dependency that should re-trigger this fetch (the component remounts
-  // on id change anyway via the key= in ProductDetailPage above).
-  useEffect(() => {
-    loadProduct().catch(() => setProduct(null));
+  const loadAll = () => {
+    loadProduct()
+      .then(() => setStatus('success'))
+      .catch(() => setStatus('error'));
     loadReviews().catch(() => setReviews([]));
     api
       .get('/products')
       .then(({ products }) => setRelatedProducts(products.filter((p) => p.id !== id).slice(0, 4)))
       .catch(() => setRelatedProducts([]));
+  };
+
+  // loadAll closes over `id`, which is already the only dependency that
+  // should re-trigger this fetch (the component remounts on id change
+  // anyway via the key= in ProductDetailPage above).
+  useEffect(() => {
+    loadAll();
   }, [id]); /* eslint-disable-line react-hooks/exhaustive-deps */
+
+  const retryLoad = () => {
+    setStatus('loading');
+    loadAll();
+  };
 
   const myReview = reviews.find((r) => r.user_id === user?.id);
 
@@ -64,6 +83,7 @@ function ProductDetailView({ id }) {
       setMyRating(0);
       setMyComment('');
       await Promise.all([loadReviews(), loadProduct()]);
+      toast.success('Review submitted');
     } catch (err) {
       setReviewError(err.message || 'Something went wrong. Please try again.');
     } finally {
@@ -72,25 +92,31 @@ function ProductDetailView({ id }) {
   };
 
   const handleDeleteReview = async (reviewId) => {
-    if (!confirm('Delete this review?')) return;
-    await api.delete(`/reviews/${reviewId}`);
-    await Promise.all([loadReviews(), loadProduct()]);
+    if (deletingReviewId) return;
+    if (!(await confirm({ message: 'Delete this review?', confirmLabel: 'Delete', danger: true }))) return;
+    setDeletingReviewId(reviewId);
+    try {
+      await api.delete(`/reviews/${reviewId}`);
+      await Promise.all([loadReviews(), loadProduct()]);
+      toast.success('Review deleted');
+    } catch (err) {
+      toast.error(err.message || 'Could not delete review. Please try again.');
+    } finally {
+      setDeletingReviewId(null);
+    }
   };
-
-  const colors = [
-    { name: 'white', value: '#FFFFFF', border: true },
-    { name: 'pink', value: '#E91E63' },
-    { name: 'blue', value: '#1E40AF' },
-    { name: 'yellow', value: '#FDE047' },
-    { name: 'beige', value: '#F5DEB3' }
-  ];
 
   const handleAddToCart = () => {
     if (!user) {
       navigate('/login');
       return;
     }
-    addToCart(id, quantity).catch((err) => alert(err.message));
+    if (submittingCart) return;
+    setSubmittingCart(true);
+    addToCart(id, quantity)
+      .then(() => toast.success('Added to cart'))
+      .catch((err) => toast.error(err.message))
+      .finally(() => setSubmittingCart(false));
   };
 
   const handleBuyNow = async () => {
@@ -98,11 +124,15 @@ function ProductDetailView({ id }) {
       navigate('/login');
       return;
     }
+    if (submittingCart) return;
+    setSubmittingCart(true);
     try {
       await addToCart(id, quantity);
       navigate('/cart');
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
+    } finally {
+      setSubmittingCart(false);
     }
   };
 
@@ -112,17 +142,55 @@ function ProductDetailView({ id }) {
       navigate('/login');
       return;
     }
-    (wishlisted ? removeFromWishlist(id) : addToWishlist(id)).catch((err) => alert(err.message));
+    if (submittingWishlist) return;
+    setSubmittingWishlist(true);
+    (wishlisted ? removeFromWishlist(id) : addToWishlist(id))
+      .then(() => toast.success(wishlisted ? 'Removed from wishlist' : 'Added to wishlist'))
+      .catch((err) => toast.error(err.message))
+      .finally(() => setSubmittingWishlist(false));
   };
 
-  if (!product) {
+  const handleRelatedAddToCart = (e, productId) => {
+    e.stopPropagation();
+    if (!user) return navigate('/login');
+    if (relatedBusyIds.has(productId)) return;
+    setRelatedBusyIds((prev) => new Set(prev).add(productId));
+    addToCart(productId, 1)
+      .then(() => toast.success('Added to cart'))
+      .catch((err) => toast.error(err.message))
+      .finally(() =>
+        setRelatedBusyIds((prev) => {
+          const next = new Set(prev);
+          next.delete(productId);
+          return next;
+        })
+      );
+  };
+
+  if (status !== 'success') {
     return (
       <div className="min-h-screen bg-white">
         <Header />
-        <p className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-gray-600">Loading product…</p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          {status === 'error' ? (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center max-w-md mx-auto">
+              <p className="text-red-700 mb-3">Couldn't load this product. Please check your connection.</p>
+              <button
+                onClick={retryLoad}
+                className="press bg-white border border-red-300 text-red-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-red-50"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="text-gray-600">Loading product…</p>
+          )}
+        </div>
       </div>
     );
   }
+
+  const categoryPath = product.category ? `/${product.category.toLowerCase()}` : '/';
 
   return (
     <div className="min-h-screen bg-white">
@@ -131,15 +199,9 @@ function ProductDetailView({ id }) {
       {/* Breadcrumb */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex items-center text-sm text-gray-600">
-          <a 
-          onClick={() => navigate('/')}
-          href="#" className="text-teal-600 hover:text-teal-700">Home</a>
+          <Link to="/" className="text-teal-600 hover:text-teal-700">Home</Link>
           <span className="mx-2">/</span>
-          <a 
-           onClick={() => navigate('/electronics')}
-          href="#" className="text-teal-600 hover:text-teal-700">Electronics</a>
-          <span className="mx-2">/</span>
-          <a href="#" className="text-teal-600 hover:text-teal-700">{product.category || 'Products'}</a>
+          <Link to={categoryPath} className="text-teal-600 hover:text-teal-700">{product.category || 'Products'}</Link>
           <span className="mx-2">/</span>
           <span className="text-gray-900">{product.name}</span>
         </div>
@@ -187,32 +249,14 @@ function ProductDetailView({ id }) {
               {product.quantity > 0 ? `${product.quantity} in stock` : 'Out of stock'}
             </p>
 
-            {/* Color Selection */}
-            <div className="mb-6">
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">Choose a Color</h3>
-              <div className="flex space-x-3">
-                {colors.map((color) => (
-                  <button
-                    key={color.name}
-                    onClick={() => setSelectedColor(color.name)}
-                    className={`w-8 h-8 rounded-full ${
-                      selectedColor === color.name
-                        ? 'ring-2 ring-offset-2 ring-teal-600'
-                        : ''
-                    } ${color.border ? 'border-2 border-gray-300' : ''}`}
-                    style={{ backgroundColor: color.value }}
-                  />
-                ))}
-              </div>
-            </div>
-
             {/* Quantity */}
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-gray-900 mb-3">Quantity</h3>
               <div className="flex items-center space-x-4">
                 <button
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="w-10 h-10 rounded-md border border-gray-300 flex items-center justify-center hover:bg-gray-50"
+                  disabled={quantity <= 1}
+                  className="press w-10 h-10 rounded-md border border-gray-300 flex items-center justify-center hover:bg-gray-50 disabled:opacity-40"
                 >
                   <Minus className="w-4 h-4 text-gray-600" />
                 </button>
@@ -220,7 +264,7 @@ function ProductDetailView({ id }) {
                 <button
                   onClick={() => setQuantity(Math.min(product.quantity, quantity + 1))}
                   disabled={quantity >= product.quantity}
-                  className="w-10 h-10 rounded-md border border-gray-300 flex items-center justify-center hover:bg-gray-50 disabled:opacity-40"
+                  className="press w-10 h-10 rounded-md border border-gray-300 flex items-center justify-center hover:bg-gray-50 disabled:opacity-40"
                 >
                   <Plus className="w-4 h-4 text-gray-600" />
                 </button>
@@ -231,22 +275,23 @@ function ProductDetailView({ id }) {
             <div className="flex space-x-4 mb-6">
               <button
                 onClick={handleBuyNow}
-                disabled={product.quantity === 0}
-                className="flex-1 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
+                disabled={product.quantity === 0 || submittingCart}
+                className="press flex-1 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
               >
                 Buy Now
               </button>
               <button
                 onClick={handleAddToCart}
-                disabled={product.quantity === 0}
-                className="flex-1 border-2 border-teal-600 text-teal-600 hover:bg-teal-50 disabled:opacity-50 py-3 rounded-md font-medium transition-colors"
+                disabled={product.quantity === 0 || submittingCart}
+                className="press flex-1 border-2 border-teal-600 text-teal-600 hover:bg-teal-50 disabled:opacity-50 py-3 rounded-md font-medium transition-colors"
               >
                 Add to Cart
               </button>
               <button
                 onClick={handleToggleWishlist}
+                disabled={submittingWishlist}
                 title={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-                className={`w-12 h-12 flex-shrink-0 rounded-md border-2 flex items-center justify-center transition-colors ${
+                className={`press w-12 h-12 flex-shrink-0 rounded-md border-2 flex items-center justify-center transition-colors disabled:opacity-50 ${
                   wishlisted ? 'border-red-500 text-red-500 bg-red-50' : 'border-gray-300 text-gray-500 hover:bg-gray-50'
                 }`}
               >
@@ -359,7 +404,7 @@ function ProductDetailView({ id }) {
                     <button
                       type="submit"
                       disabled={submittingReview}
-                      className="bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
+                      className="press bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
                     >
                       {submittingReview ? 'Submitting…' : 'Submit Review'}
                     </button>
@@ -397,7 +442,8 @@ function ProductDetailView({ id }) {
                         {(review.user_id === user?.id || ADMIN_ROLES.includes(user?.role)) && (
                           <button
                             onClick={() => handleDeleteReview(review.id)}
-                            className="text-gray-400 hover:text-red-600"
+                            disabled={deletingReviewId === review.id}
+                            className="press text-gray-400 hover:text-red-600 disabled:opacity-50"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -444,12 +490,9 @@ function ProductDetailView({ id }) {
                     <span className="text-sm text-gray-500">({item.reviews_count})</span>
                   </div>
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!user) return navigate('/login');
-                      addToCart(item.id, 1).catch((err) => alert(err.message));
-                    }}
-                    className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                    onClick={(e) => handleRelatedAddToCart(e, item.id)}
+                    disabled={relatedBusyIds.has(item.id)}
+                    className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
                   >
                     <ShoppingBag className="w-4 h-4" />
                     <span className="text-sm font-medium">Add to Cart</span>
@@ -463,59 +506,11 @@ function ProductDetailView({ id }) {
 
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-300 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="mb-12">
-            <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl mb-6">
-              R
-            </div>
-            <p className="text-gray-400 mb-4 max-w-md">
-              Subscribe to get special offers, free giveaways, and once-in-a-lifetime deals.
-            </p>
-            <div className="flex max-w-md">
-              <input
-                type="email"
-                placeholder="Email address"
-                className="flex-1 px-4 py-2 bg-gray-800 border border-gray-700 rounded-l-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-white"
-              />
-              <button className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-2 rounded-r-md font-medium transition-colors">
-                Subscribe
-              </button>
-            </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl mb-6">
+            R
           </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
-            <div>
-              <h4 className="text-white font-semibold mb-4">Company</h4>
-              <ul className="space-y-2">
-                <li><a href="#" className="hover:text-teal-400">About</a></li>
-                <li><a href="#" className="hover:text-teal-400">Security</a></li>
-                <li><a href="#" className="hover:text-teal-400">Blog</a></li>
-                <li><a href="#" className="hover:text-teal-400">Careers</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-4">Help</h4>
-              <ul className="space-y-2">
-                <li><a href="#" className="hover:text-teal-400">Support</a></li>
-                <li><a href="#" className="hover:text-teal-400">Shipping</a></li>
-                <li><a href="#" className="hover:text-teal-400">Returns</a></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-white font-semibold mb-4">Legal</h4>
-              <ul className="space-y-2">
-                <li><a href="#" className="hover:text-teal-400">Terms</a></li>
-                <li><a href="#" className="hover:text-teal-400">Privacy</a></li>
-                <li><a href="#" className="hover:text-teal-400">Cookies</a></li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="border-t border-gray-800 pt-8">
-            <p className="text-center text-gray-500 text-sm">
-              © 2023 Rishimck. All rights reserved.
-            </p>
-          </div>
+          <p className="text-center text-gray-500 text-sm">© 2023 Rayna. All rights reserved.</p>
         </div>
       </footer>
     </div>

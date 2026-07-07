@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Trash2, Plus, X, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Pencil, Trash2, Plus, X, ChevronLeft, ChevronRight, Search, Upload, Percent, ArrowLeft } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 const PAGE_SIZE = 20;
 
@@ -19,7 +22,10 @@ function rowsToSpecs(rows) {
 }
 
 export default function AdminProducts() {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [products, setProducts] = useState([]);
+  const [deletingId, setDeletingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -31,6 +37,11 @@ export default function AdminProducts() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [bulkPercent, setBulkPercent] = useState('');
+  const [bulkError, setBulkError] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const fetchProducts = () => {
     setLoading(true);
@@ -42,6 +53,7 @@ export default function AdminProducts() {
         setProducts(res.products);
         setTotal(res.total);
         setTotalPages(res.totalPages);
+        setSelectedIds(new Set());
       })
       .finally(() => setLoading(false));
   };
@@ -104,6 +116,7 @@ export default function AdminProducts() {
       }
       setShowForm(false);
       loadProducts();
+      toast.success(editingId ? 'Product updated' : 'Product created');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     } finally {
@@ -112,18 +125,97 @@ export default function AdminProducts() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Delete this product?')) return;
-    await api.delete(`/products/${id}`);
-    loadProducts();
+    if (deletingId) return;
+    if (!(await confirm({ message: 'Delete this product?', confirmLabel: 'Delete', danger: true }))) return;
+    setDeletingId(id);
+    try {
+      await api.delete(`/products/${id}`);
+      loadProducts();
+      toast.success('Product deleted');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not delete product. Please try again.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleImageFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      const { url } = await api.upload('/uploads/product-image', formData);
+      setForm((f) => ({ ...f, image_url: url }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Image upload failed. Please try again.');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => (prev.size === products.length ? new Set() : new Set(products.map((p) => p.id))));
+  };
+
+  const handleBulkDelete = async () => {
+    if (!(await confirm({ message: `Delete ${selectedIds.size} selected product(s)?`, confirmLabel: 'Delete', danger: true }))) return;
+    setBulkBusy(true);
+    setBulkError('');
+    try {
+      await api.post('/products/bulk-delete', { ids: Array.from(selectedIds) });
+      loadProducts();
+      toast.success(`${selectedIds.size} product(s) deleted`);
+    } catch (err) {
+      setBulkError(err instanceof ApiError ? err.message : 'Bulk delete failed. Please try again.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkAdjustPrice = async () => {
+    const percent = Number(bulkPercent);
+    if (!Number.isFinite(percent) || percent === 0) {
+      setBulkError('Enter a non-zero percentage (e.g. 10 or -15).');
+      return;
+    }
+    setBulkBusy(true);
+    setBulkError('');
+    try {
+      const { updated } = await api.post('/products/bulk-adjust-price', { ids: Array.from(selectedIds), percent });
+      setBulkPercent('');
+      loadProducts();
+      toast.success(`Updated price on ${updated} product(s)`);
+    } catch (err) {
+      setBulkError(err instanceof ApiError ? err.message : 'Bulk price update failed. Please try again.');
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   return (
     <div>
+      <Link to="/admin" className="text-sm text-gray-500 hover:text-teal-600 flex items-center gap-1 mb-2">
+        <ArrowLeft className="w-4 h-4" />
+        Back to dashboard
+      </Link>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Products</h1>
         <button
           onClick={startCreate}
-          className="flex items-center space-x-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md font-medium"
+          className="press flex items-center space-x-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md font-medium"
         >
           <Plus className="w-4 h-4" />
           <span>Add Product</span>
@@ -132,7 +224,12 @@ export default function AdminProducts() {
 
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-sm p-6 mb-6 space-y-4">
-          <h2 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Product' : 'New Product'}</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-gray-900">{editingId ? 'Edit Product' : 'New Product'}</h2>
+            <button type="button" onClick={() => setShowForm(false)} className="press text-gray-400 hover:text-gray-600 p-1">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">{error}</div>
@@ -184,9 +281,20 @@ export default function AdminProducts() {
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Image</label>
+              <div className="flex items-center space-x-3 mb-2">
+                {form.image_url && (
+                  <img src={form.image_url} alt="Preview" className="w-16 h-16 object-cover rounded-md border border-gray-200" />
+                )}
+                <label className="flex items-center space-x-2 text-sm text-teal-600 hover:text-teal-700 font-medium cursor-pointer border border-teal-600 rounded-md px-3 py-2">
+                  <Upload className="w-4 h-4" />
+                  <span>{uploading ? 'Uploading…' : 'Upload image'}</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageFileChange} disabled={uploading} className="hidden" />
+                </label>
+              </div>
               <input
                 name="image_url"
+                placeholder="Or paste an image URL"
                 value={form.image_url}
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -223,7 +331,7 @@ export default function AdminProducts() {
                     <button
                       type="button"
                       onClick={() => removeSpecRow(index)}
-                      className="text-gray-400 hover:text-red-600 p-1"
+                      className="press text-gray-400 hover:text-red-600 p-1"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -233,7 +341,7 @@ export default function AdminProducts() {
               <button
                 type="button"
                 onClick={addSpecRow}
-                className="mt-2 text-sm text-teal-600 hover:text-teal-700 font-medium"
+                className="press mt-2 text-sm text-teal-600 hover:text-teal-700 font-medium"
               >
                 + Add specification
               </button>
@@ -244,14 +352,14 @@ export default function AdminProducts() {
             <button
               type="submit"
               disabled={submitting}
-              className="bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
+              className="press bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
             >
               {submitting ? 'Saving…' : 'Save'}
             </button>
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="border border-gray-300 text-gray-700 px-6 py-2 rounded-md font-medium hover:bg-gray-50"
+              className="press border border-gray-300 text-gray-700 px-6 py-2 rounded-md font-medium hover:bg-gray-50"
             >
               Cancel
             </button>
@@ -272,10 +380,52 @@ export default function AdminProducts() {
         <p className="text-sm text-gray-500">{loading ? 'Loading…' : `${total} product${total === 1 ? '' : 's'}`}</p>
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="bg-teal-50 border border-teal-200 rounded-lg px-4 py-3 mb-4 flex items-center flex-wrap gap-3">
+          <span className="text-sm font-medium text-teal-900">{selectedIds.size} selected</span>
+          {bulkError && <span className="text-sm text-red-600">{bulkError}</span>}
+          <div className="flex items-center space-x-2 ml-auto">
+            <div className="relative">
+              <Percent className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+              <input
+                type="number"
+                step="0.1"
+                placeholder="e.g. 10 or -15"
+                value={bulkPercent}
+                onChange={(e) => setBulkPercent(e.target.value)}
+                className="w-40 pl-7 pr-2 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <button
+              onClick={handleBulkAdjustPrice}
+              disabled={bulkBusy}
+              className="press text-sm bg-white border border-teal-600 text-teal-700 hover:bg-teal-100 disabled:opacity-60 px-3 py-1.5 rounded-md font-medium"
+            >
+              Adjust price
+            </button>
+            <button
+              onClick={handleBulkDelete}
+              disabled={bulkBusy}
+              className="press text-sm bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white px-3 py-1.5 rounded-md font-medium"
+            >
+              Delete selected
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-600 text-left">
             <tr>
+              <th className="px-4 py-3 font-medium w-8">
+                <input
+                  type="checkbox"
+                  checked={products.length > 0 && selectedIds.size === products.length}
+                  onChange={toggleSelectAll}
+                  className="rounded border-gray-300"
+                />
+              </th>
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Category</th>
               <th className="px-4 py-3 font-medium">Price</th>
@@ -285,13 +435,21 @@ export default function AdminProducts() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {loading && (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
             )}
             {!loading && products.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-6 text-center text-gray-500">No products yet.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">No products yet.</td></tr>
             )}
             {products.map((product) => (
               <tr key={product.id}>
+                <td className="px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(product.id)}
+                    onChange={() => toggleSelect(product.id)}
+                    className="rounded border-gray-300"
+                  />
+                </td>
                 <td className="px-4 py-3 font-medium text-gray-900">{product.name}</td>
                 <td className="px-4 py-3 text-gray-600">{product.category || '—'}</td>
                 <td className="px-4 py-3 text-gray-900">${Number(product.price).toFixed(2)}</td>
@@ -301,10 +459,14 @@ export default function AdminProducts() {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right space-x-2">
-                  <button onClick={() => startEdit(product)} className="text-gray-500 hover:text-teal-600 inline-flex p-1">
+                  <button onClick={() => startEdit(product)} className="press text-gray-500 hover:text-teal-600 inline-flex p-1">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button onClick={() => handleDelete(product.id)} className="text-gray-500 hover:text-red-600 inline-flex p-1">
+                  <button
+                    onClick={() => handleDelete(product.id)}
+                    disabled={deletingId === product.id}
+                    className="press text-gray-500 hover:text-red-600 inline-flex p-1 disabled:opacity-50"
+                  >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </td>
@@ -319,7 +481,7 @@ export default function AdminProducts() {
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="px-3 py-1.5 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
+            className="press px-3 py-1.5 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>Previous</span>
@@ -328,7 +490,7 @@ export default function AdminProducts() {
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
-            className="px-3 py-1.5 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
+            className="press px-3 py-1.5 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
           >
             <span>Next</span>
             <ChevronRight className="w-4 h-4" />

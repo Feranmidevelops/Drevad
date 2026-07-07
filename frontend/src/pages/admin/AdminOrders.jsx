@@ -1,32 +1,54 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 const STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
 
+const STATUS_STYLES = {
+  pending: 'bg-yellow-100 text-yellow-700',
+  processing: 'bg-blue-100 text-blue-700',
+  shipped: 'bg-purple-100 text-purple-700',
+  delivered: 'bg-teal-100 text-teal-700',
+  cancelled: 'bg-gray-200 text-gray-600',
+};
+
 export default function AdminOrders() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const canUpdateStatus = ['super_admin', 'sales_admin'].includes(user?.role);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchOrders = () => api.get('/admin/orders').then(({ orders }) => setOrders(orders)).finally(() => setLoading(false));
+
   const loadOrders = () => {
     setLoading(true);
-    api.get('/admin/orders').then(({ orders }) => setOrders(orders)).finally(() => setLoading(false));
+    fetchOrders();
   };
 
   useEffect(() => {
-    api.get('/admin/orders').then(({ orders }) => setOrders(orders)).finally(() => setLoading(false));
+    fetchOrders();
   }, []);
 
   const handleStatusChange = async (orderId, status) => {
     setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
     try {
       await api.patch(`/admin/orders/${orderId}/status`, { status });
-    } catch {
+    } catch (err) {
+      toast.error(err.message || 'Could not update order status. Reverting.');
       loadOrders();
     }
   };
 
   return (
     <div>
+      <Link to="/admin" className="text-sm text-gray-500 hover:text-teal-600 flex items-center gap-1 mb-2">
+        <ArrowLeft className="w-4 h-4" />
+        Back to dashboard
+      </Link>
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Orders</h1>
 
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
@@ -56,17 +78,23 @@ export default function AdminOrders() {
                 <td className="px-4 py-3 text-gray-900 font-medium">${Number(order.total).toFixed(2)}</td>
                 <td className="px-4 py-3 text-gray-600">{new Date(order.created_at).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
-                  <select
-                    value={order.status}
-                    onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                    className="border border-gray-300 rounded-md px-2 py-1 text-sm capitalize focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  >
-                    {STATUSES.map((status) => (
-                      <option key={status} value={status} className="capitalize">
-                        {status}
-                      </option>
-                    ))}
-                  </select>
+                  {canUpdateStatus ? (
+                    <select
+                      value={order.status}
+                      onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                      className="border border-gray-300 rounded-md px-2 py-1 text-sm capitalize focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    >
+                      {STATUSES.map((status) => (
+                        <option key={status} value={status} className="capitalize">
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${STATUS_STYLES[order.status] || 'bg-gray-100 text-gray-600'}`}>
+                      {order.status}
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}

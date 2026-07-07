@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 
 export default function AdminInvites() {
@@ -40,6 +42,10 @@ export default function AdminInvites() {
 
   return (
     <div>
+      <Link to="/admin" className="text-sm text-gray-500 hover:text-teal-600 flex items-center gap-1 mb-2">
+        <ArrowLeft className="w-4 h-4" />
+        Back to dashboard
+      </Link>
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Invite Admins</h1>
 
       <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-sm p-6 mb-6 space-y-4 max-w-xl">
@@ -88,7 +94,7 @@ export default function AdminInvites() {
         <button
           type="submit"
           disabled={submitting}
-          className="bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
+          className="press bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
         >
           {submitting ? 'Sending…' : 'Create Invite'}
         </button>
