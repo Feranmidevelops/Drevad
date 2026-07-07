@@ -15,6 +15,8 @@ import WishlistPage from "./pages/Wishlist";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/Login";
 import SignupPage from "./pages/Signup";
+import ForgotPasswordPage from "./pages/ForgotPassword";
+import ResetPasswordPage from "./pages/ResetPassword";
 import AcceptInvitePage from "./pages/AcceptInvite";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminIndex from "./pages/admin/AdminIndex";
@@ -36,6 +38,8 @@ function App() {
       <Route path="/search" element={<SearchResultsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/admin/accept-invite" element={<AcceptInvitePage />} />
       <Route
         path="/cart"

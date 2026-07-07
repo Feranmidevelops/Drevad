@@ -14,9 +14,9 @@ export default function Header({ bordered = true }) {
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMobileOpen(false);
-    logout();
+    await logout();
     navigate('/');
   };
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { api, getToken, setToken } from '../lib/api';
+import { api, setAccessToken, attemptRefresh, logoutRequest } from '../lib/api';
 
 const AuthContext = createContext(null);
 
@@ -10,8 +10,11 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadUser() {
-      if (!getToken()) {
+    async function bootstrap() {
+      // No stored token to check anymore - the only way to know if a
+      // session exists is to ask the server to redeem the refresh cookie.
+      const token = await attemptRefresh();
+      if (!token) {
         setLoading(false);
         return;
       }
@@ -19,30 +22,30 @@ export function AuthProvider({ children }) {
         const { user } = await api.get('/auth/me');
         setUser(user);
       } catch {
-        setToken(null);
+        setAccessToken(null);
       } finally {
         setLoading(false);
       }
     }
-    loadUser();
+    bootstrap();
   }, []);
 
   const login = useCallback(async (email, password) => {
-    const { token, user } = await api.post('/auth/login', { email, password }, { auth: false });
-    setToken(token);
+    const { accessToken, user } = await api.post('/auth/login', { email, password }, { auth: false });
+    setAccessToken(accessToken);
     setUser(user);
     return user;
   }, []);
 
   const register = useCallback(async (name, email, password) => {
-    const { token, user } = await api.post('/auth/register', { name, email, password }, { auth: false });
-    setToken(token);
+    const { accessToken, user } = await api.post('/auth/register', { name, email, password }, { auth: false });
+    setAccessToken(accessToken);
     setUser(user);
     return user;
   }, []);
 
-  const logout = useCallback(() => {
-    setToken(null);
+  const logout = useCallback(async () => {
+    await logoutRequest();
     setUser(null);
   }, []);
 
