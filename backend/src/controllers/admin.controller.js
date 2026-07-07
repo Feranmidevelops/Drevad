@@ -9,6 +9,7 @@ import {
 } from '../services/invite.service.js';
 import { findUserByEmail, createUser } from '../services/user.service.js';
 import { signToken } from '../utils/jwt.js';
+import { sendInviteEmail } from '../services/email.service.js';
 
 const SALT_ROUNDS = 12;
 const INVITE_TTL_DAYS = 7;
@@ -48,12 +49,25 @@ export async function createInvite(req, res, next) {
       expiresAt,
     });
 
-    // No email service is wired up yet, so the raw token is returned directly.
-    // Once an email provider is added, send `raw` via email instead of in the response.
+    const acceptUrl = `${process.env.CLIENT_ORIGIN}/admin/accept-invite?token=${raw}`;
+
+    // If Gmail isn't configured, sendInviteEmail no-ops (see email.service.js)
+    // and the caller falls back to sharing acceptUrl manually.
+    const { sent: emailSent } = await sendInviteEmail({
+      to: email,
+      role,
+      acceptUrl,
+      invitedByName: req.user.name,
+    }).catch((err) => {
+      console.error('Failed to send invite email:', err.message);
+      return { sent: false };
+    });
+
     res.status(201).json({
       invite,
       inviteToken: raw,
-      acceptUrl: `${process.env.CLIENT_ORIGIN}/admin/accept-invite?token=${raw}`,
+      acceptUrl,
+      emailSent,
     });
   } catch (err) {
     next(err);

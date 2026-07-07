@@ -1,12 +1,81 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Search, User, Heart, ShoppingCart, Minus, Plus, Star, ShoppingBag } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Minus, Plus, Star, ShoppingBag, Trash2, Heart } from 'lucide-react';
+import Header from '../components/Header';
+import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 
+const ADMIN_ROLES = ['super_admin', 'sales_admin', 'finance_admin'];
+
+// Keyed by :id in the route below so navigating between products remounts
+// this component - quantity/product state resets for free instead of
+// needing a manual reset inside an effect.
 export default function ProductDetailPage() {
+  const { id } = useParams();
+  return <ProductDetailView key={id} id={id} />;
+}
+
+function ProductDetailView({ id }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { addToCart } = useCart();
+  const { isWishlisted, addToWishlist, removeFromWishlist } = useWishlist();
+
+  const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [quantity, setQuantity] = useState(1);
   const [selectedColor, setSelectedColor] = useState('white');
   const [activeTab, setActiveTab] = useState('description');
+  const [myRating, setMyRating] = useState(0);
+  const [myComment, setMyComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+
+  const loadProduct = () => api.get(`/products/${id}`).then(({ product }) => setProduct(product));
+  const loadReviews = () => api.get(`/products/${id}/reviews`).then(({ reviews }) => setReviews(reviews));
+
+  // loadProduct/loadReviews close over `id`, which is already the only
+  // dependency that should re-trigger this fetch (the component remounts
+  // on id change anyway via the key= in ProductDetailPage above).
+  useEffect(() => {
+    loadProduct().catch(() => setProduct(null));
+    loadReviews().catch(() => setReviews([]));
+    api
+      .get('/products')
+      .then(({ products }) => setRelatedProducts(products.filter((p) => p.id !== id).slice(0, 4)))
+      .catch(() => setRelatedProducts([]));
+  }, [id]); /* eslint-disable-line react-hooks/exhaustive-deps */
+
+  const myReview = reviews.find((r) => r.user_id === user?.id);
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (myRating === 0) {
+      setReviewError('Please select a star rating.');
+      return;
+    }
+    setReviewError('');
+    setSubmittingReview(true);
+    try {
+      await api.post(`/products/${id}/reviews`, { rating: myRating, comment: myComment });
+      setMyRating(0);
+      setMyComment('');
+      await Promise.all([loadReviews(), loadProduct()]);
+    } catch (err) {
+      setReviewError(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    if (!confirm('Delete this review?')) return;
+    await api.delete(`/reviews/${reviewId}`);
+    await Promise.all([loadReviews(), loadProduct()]);
+  };
 
   const colors = [
     { name: 'white', value: '#FFFFFF', border: true },
@@ -16,81 +85,48 @@ export default function ProductDetailPage() {
     { name: 'beige', value: '#F5DEB3' }
   ];
 
-  const relatedProducts = [
-    {
-      id: 1,
-      name: 'P77 wireless headset',
-      price: '$3,000',
-      rating: 4.5,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop'
-    },
-    {
-      id: 2,
-      name: 'Smart watch',
-      price: '$5,000',
-      rating: 4.5,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop'
-    },
-    {
-      id: 3,
-      name: 'Smart watch',
-      price: '$5,000',
-      rating: 4.5,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop'
-    },
-    {
-      id: 4,
-      name: 'Smart watch',
-      price: '$5,000',
-      rating: 4.5,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop'
+  const handleAddToCart = () => {
+    if (!user) {
+      navigate('/login');
+      return;
     }
-  ];
+    addToCart(id, quantity).catch((err) => alert(err.message));
+  };
+
+  const handleBuyNow = async () => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await addToCart(id, quantity);
+      navigate('/cart');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const wishlisted = isWishlisted(id);
+  const handleToggleWishlist = () => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    (wishlisted ? removeFromWishlist(id) : addToWishlist(id)).catch((err) => alert(err.message));
+  };
+
+  if (!product) {
+    return (
+      <div className="min-h-screen bg-white">
+        <Header />
+        <p className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-gray-600">Loading product…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header */}
-      <header className="border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl">
-                R
-              </div>
-            </div>
-
-            <div className="flex-1 max-w-md mx-8">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Search here"
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-6">
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <User className="w-5 h-5" />
-                <span className="text-xs mt-1">Profile</span>
-              </button>
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <Heart className="w-5 h-5" />
-                <span className="text-xs mt-1">Wishlist</span>
-              </button>
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <ShoppingCart className="w-5 h-5" />
-                <span className="text-xs mt-1">Cart</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header />
 
       {/* Breadcrumb */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -103,41 +139,53 @@ export default function ProductDetailPage() {
            onClick={() => navigate('/electronics')}
           href="#" className="text-teal-600 hover:text-teal-700">Electronics</a>
           <span className="mx-2">/</span>
-          <a href="#" className="text-teal-600 hover:text-teal-700">Mobile phones</a>
+          <a href="#" className="text-teal-600 hover:text-teal-700">{product.category || 'Products'}</a>
           <span className="mx-2">/</span>
-          <span className="text-gray-900">Apple iphone 13</span>
+          <span className="text-gray-900">{product.name}</span>
         </div>
       </div>
 
       {/* Product Section */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
           {/* Product Image */}
-          <div className="flex items-center justify-center bg-gray-100 rounded-2xl  p-2">
+          <div className="flex items-center justify-center rounded-2xl p-2">
             <img
-              src="https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=600&h=600&fit=crop"
-              alt="Apple iPhone 13"
-              className="max-w-full h-auto rounded-xl"
+              src={product.image_url}
+              alt={product.name}
+              className="w-full max-h-[480px] object-contain rounded-xl"
             />
           </div>
 
           {/* Product Info */}
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Apple iphone 13</h1>
-            <p className="text-gray-600 mb-3">iphone 13 dual camera</p>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">{product.name}</h1>
+            <p className="text-gray-600 mb-3">{product.description}</p>
 
             {/* Rating */}
             <div className="flex items-center mb-4">
               <div className="flex items-center">
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <Star key={star} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                  <Star
+                    key={star}
+                    className={`w-4 h-4 ${
+                      star <= Math.round(product.rating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'
+                    }`}
+                  />
                 ))}
               </div>
-              <span className="ml-2 text-sm text-gray-600">(121)</span>
+              <span className="ml-2 text-sm text-gray-600">
+                {Number(product.rating).toFixed(1)} ({product.reviews_count} review{product.reviews_count === 1 ? '' : 's'})
+              </span>
             </div>
 
             {/* Price */}
-            <div className="text-3xl font-bold text-gray-900 mb-6">$5,000</div>
+            <div className="text-3xl font-bold text-gray-900 mb-6">${Number(product.price).toFixed(2)}</div>
+
+            {/* Stock */}
+            <p className={`text-sm mb-4 ${product.quantity > 0 ? 'text-gray-600' : 'text-red-600 font-medium'}`}>
+              {product.quantity > 0 ? `${product.quantity} in stock` : 'Out of stock'}
+            </p>
 
             {/* Color Selection */}
             <div className="mb-6">
@@ -170,8 +218,9 @@ export default function ProductDetailPage() {
                 </button>
                 <span className="text-lg font-medium w-12 text-center">{quantity}</span>
                 <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="w-10 h-10 rounded-md border border-gray-300 flex items-center justify-center hover:bg-gray-50"
+                  onClick={() => setQuantity(Math.min(product.quantity, quantity + 1))}
+                  disabled={quantity >= product.quantity}
+                  className="w-10 h-10 rounded-md border border-gray-300 flex items-center justify-center hover:bg-gray-50 disabled:opacity-40"
                 >
                   <Plus className="w-4 h-4 text-gray-600" />
                 </button>
@@ -180,15 +229,28 @@ export default function ProductDetailPage() {
 
             {/* Action Buttons */}
             <div className="flex space-x-4 mb-6">
-              <button 
-              
-              className="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-md font-medium transition-colors">
+              <button
+                onClick={handleBuyNow}
+                disabled={product.quantity === 0}
+                className="flex-1 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
+              >
                 Buy Now
               </button>
-              <button 
-              onClick={() => navigate('/cart')}
-              className="flex-1 border-2 border-teal-600 text-teal-600 hover:bg-teal-50 py-3 rounded-md font-medium transition-colors">
+              <button
+                onClick={handleAddToCart}
+                disabled={product.quantity === 0}
+                className="flex-1 border-2 border-teal-600 text-teal-600 hover:bg-teal-50 disabled:opacity-50 py-3 rounded-md font-medium transition-colors"
+              >
                 Add to Cart
+              </button>
+              <button
+                onClick={handleToggleWishlist}
+                title={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+                className={`w-12 h-12 flex-shrink-0 rounded-md border-2 flex items-center justify-center transition-colors ${
+                  wishlisted ? 'border-red-500 text-red-500 bg-red-50' : 'border-gray-300 text-gray-500 hover:bg-gray-50'
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${wishlisted ? 'fill-current' : ''}`} />
               </button>
             </div>
 
@@ -243,31 +305,111 @@ export default function ProductDetailPage() {
             {activeTab === 'description' && (
               <div className="prose max-w-none">
                 <p className="text-gray-700 mb-6">
-                  Experience unmatched power and elegance with the iPhone 13. Featuring a 6.7-inch Super Retina XDR display with ProMotion for up to 120Hz refresh rate, advanced triple-camera system, it's built for stunning photos and videos.
+                  {product.description || 'No description available for this product yet.'}
                 </p>
-
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">Key Features:</h3>
-                <ul className="space-y-2 text-gray-700">
-                  <li>• Display: 6.7-inch Super Retina XDR OLED display with ProMotion for up to 120Hz refresh rate.</li>
-                  <li>• Processor: Powered by the A15 Bionic chip with 6-core CPU, ensuring top-tier speed, efficiency, and performance.</li>
-                  <li>• Camera System: Pro camera system with 12MP triple-lens setup (Telephoto, Wide, Ultra Wide) + LiDAR Scanner. Featured Night mode, Cinematic mode, Smart HDR 4, and 4K Dolby Vision HDR recording for professional-grade photos and videos.</li>
-                  <li>• Front Camera: 12MP TrueDepth camera with Night mode and 4K video recording.</li>
-                  <li>• Storage Options: Available in 128GB, 256GB, 512GB, and 1TB.</li>
-                  <li>• Battery Life: All-day battery with up to 28 hours of video playback. Supports MagSafe wireless charging and fast charging.</li>
-                  <li>• Design: Surgical-grade stainless steel frame with Ceramic Shield front cover, water and dust resistance (IP68 rated).</li>
-                  <li>• Operating System: Runs on iOS 15, upgradeable to the latest iOS version with advanced privacy and customization features.</li>
-                  <li>• 5G Connectivity: Superfast 5G for high-speed downloads, streaming, and gaming.</li>
-                </ul>
               </div>
             )}
             {activeTab === 'specification' && (
-              <div className="text-gray-700">
-                <p>Specifications content goes here...</p>
+              <div>
+                {product.specifications && Object.keys(product.specifications).length > 0 ? (
+                  <table className="w-full max-w-2xl text-sm">
+                    <tbody>
+                      {Object.entries(product.specifications).map(([key, value]) => (
+                        <tr key={key} className="border-b border-gray-100">
+                          <td className="py-3 pr-6 font-medium text-gray-900 w-1/3">{key}</td>
+                          <td className="py-3 text-gray-700">{value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-gray-600">No specifications listed for this product yet.</p>
+                )}
               </div>
             )}
             {activeTab === 'reviews' && (
-              <div className="text-gray-700">
-                <p>Reviews content goes here...</p>
+              <div className="max-w-2xl">
+                {user && !myReview && (
+                  <form onSubmit={handleSubmitReview} className="mb-8 pb-8 border-b border-gray-200">
+                    <h3 className="text-sm font-semibold text-gray-900 mb-3">Write a review</h3>
+                    {reviewError && (
+                      <p className="text-red-600 text-sm mb-3">{reviewError}</p>
+                    )}
+                    <div className="flex items-center space-x-1 mb-3">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setMyRating(star)}
+                          className="p-0.5"
+                        >
+                          <Star
+                            className={`w-6 h-6 ${star <= myRating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      value={myComment}
+                      onChange={(e) => setMyComment(e.target.value)}
+                      placeholder="Share your thoughts about this product (optional)"
+                      rows={3}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 mb-3"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submittingReview}
+                      className="bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white px-6 py-2 rounded-md font-medium"
+                    >
+                      {submittingReview ? 'Submitting…' : 'Submit Review'}
+                    </button>
+                  </form>
+                )}
+
+                {!user && (
+                  <p className="text-sm text-gray-600 mb-8">
+                    <button onClick={() => navigate('/login')} className="text-teal-600 hover:text-teal-700 font-medium">
+                      Log in
+                    </button>{' '}
+                    to write a review.
+                  </p>
+                )}
+
+                {reviews.length === 0 && (
+                  <p className="text-gray-600">No reviews yet. Be the first to review this product.</p>
+                )}
+
+                <div className="space-y-6">
+                  {reviews.map((review) => (
+                    <div key={review.id} className="pb-6 border-b border-gray-100 last:border-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <div>
+                          <span className="font-semibold text-gray-900 mr-2">{review.reviewer_name}</span>
+                          <div className="inline-flex items-center">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`w-3.5 h-3.5 ${star <= review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        {(review.user_id === user?.id || ADMIN_ROLES.includes(user?.role)) && (
+                          <button
+                            onClick={() => handleDeleteReview(review.id)}
+                            className="text-gray-400 hover:text-red-600"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500 mb-2">
+                        {new Date(review.created_at).toLocaleDateString()}
+                      </p>
+                      {review.comment && <p className="text-gray-700 text-sm">{review.comment}</p>}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -276,59 +418,39 @@ export default function ProductDetailPage() {
         {/* Related Items */}
         <section className="mt-16">
           <h2 className="text-2xl font-bold text-gray-900 mb-8">Related Items</h2>
-          
-          {/* First Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-            {relatedProducts.map((product) => (
-              <div key={product.id} className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow">
-                <div className="aspect-square bg-gray-100 relative">
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-4">
-                  <h3 className="text-gray-900 font-medium mb-1">{product.name}</h3>
-                  <p className="text-lg font-bold text-gray-900 mb-2">{product.price}</p>
-                  <div className="flex items-center mb-3">
-                    <div className="flex items-center text-yellow-400 mr-2">
-                      <Star className="w-4 h-4 fill-current" />
-                      <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
-                    </div>
-                    <span className="text-sm text-gray-500">({product.reviews})</span>
-                  </div>
-                  <button className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors">
-                    <ShoppingBag className="w-4 h-4" />
-                    <span className="text-sm font-medium">Add to Cart</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
 
-          {/* Second Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {relatedProducts.map((product) => (
-              <div key={`${product.id}-2`} className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow">
+            {relatedProducts.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => navigate(`/product/${item.id}`)}
+                className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+              >
                 <div className="aspect-square bg-gray-100 relative">
                   <img
-                    src={product.image}
-                    alt={product.name}
+                    src={item.image_url}
+                    alt={item.name}
                     className="w-full h-full object-cover"
                   />
                 </div>
                 <div className="p-4">
-                  <h3 className="text-gray-900 font-medium mb-1">{product.name}</h3>
-                  <p className="text-lg font-bold text-gray-900 mb-2">{product.price}</p>
+                  <h3 className="text-gray-900 font-medium mb-1">{item.name}</h3>
+                  <p className="text-lg font-bold text-gray-900 mb-2">${Number(item.price).toFixed(2)}</p>
                   <div className="flex items-center mb-3">
                     <div className="flex items-center text-yellow-400 mr-2">
                       <Star className="w-4 h-4 fill-current" />
-                      <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
+                      <span className="text-sm text-gray-700 ml-1">{item.rating}</span>
                     </div>
-                    <span className="text-sm text-gray-500">({product.reviews})</span>
+                    <span className="text-sm text-gray-500">({item.reviews_count})</span>
                   </div>
-                  <button className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!user) return navigate('/login');
+                      addToCart(item.id, 1).catch((err) => alert(err.message));
+                    }}
+                    className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                  >
                     <ShoppingBag className="w-4 h-4" />
                     <span className="text-sm font-medium">Add to Cart</span>
                   </button>

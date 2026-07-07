@@ -6,8 +6,10 @@ import {
   createInviteSchema,
   acceptInviteSchema,
 } from '../controllers/admin.controller.js';
+import * as orderController from '../controllers/order.controller.js';
+import * as analyticsController from '../controllers/analytics.controller.js';
 import { validateBody } from '../middleware/validate.js';
-import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
+import { requireAuth, requireAdmin, requireRole, requireSuperAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -18,8 +20,18 @@ router.post('/invites/accept', validateBody(acceptInviteSchema), acceptInvite);
 router.post('/invites', requireAuth, requireSuperAdmin, validateBody(createInviteSchema), createInvite);
 router.get('/invites', requireAuth, requireSuperAdmin, listInvites);
 
-// Placeholder for the category-scoped product management endpoints
-// (accessible to any admin role: super_admin, sales_admin, finance_admin).
-// router.use('/products', requireAuth, requireAdmin, adminProductRoutes);
+// Any admin role can view orders; only super_admin/sales_admin fulfill them
+// (finance_admin is read-only here - they see totals for reporting, not ops).
+router.get('/orders', requireAuth, requireAdmin, orderController.listAllOrders);
+router.patch(
+  '/orders/:id/status',
+  requireAuth,
+  requireRole('super_admin', 'sales_admin'),
+  validateBody(orderController.updateStatusSchema),
+  orderController.updateStatus
+);
+
+// Revenue/analytics is finance's lane (plus super_admin).
+router.get('/analytics', requireAuth, requireRole('super_admin', 'finance_admin'), analyticsController.getDashboard);
 
 export default router;

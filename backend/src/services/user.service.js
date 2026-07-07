@@ -22,6 +22,12 @@ export async function findUserById(id) {
   return data;
 }
 
+export async function findUserByIdWithHash(id) {
+  const { data, error } = await supabase.from('users').select('*').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function createUser({ name, email, passwordHash, role = 'user' }) {
   const { data, error } = await supabase
     .from('users')
@@ -30,4 +36,20 @@ export async function createUser({ name, email, passwordHash, role = 'user' }) {
     .single();
   if (error) throw error;
   return data;
+}
+
+export async function updateUserName(id, name) {
+  const { data, error } = await supabase
+    .from('users')
+    .update({ name })
+    .eq('id', id)
+    .select(PUBLIC_COLUMNS)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateUserPassword(id, passwordHash) {
+  const { error } = await supabase.from('users').update({ password_hash: passwordHash }).eq('id', id);
+  if (error) throw error;
 }

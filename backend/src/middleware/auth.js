@@ -30,3 +30,16 @@ export function requireSuperAdmin(req, res, next) {
   }
   next();
 }
+
+// Permission matrix (super_admin always has full access):
+//   sales_admin   - products/inventory, coupons, order fulfillment (status updates)
+//   finance_admin - read-only orders, coupons, revenue analytics
+// Neither can manage admin invites - that stays super_admin only.
+export function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.user?.role)) {
+      return res.status(403).json({ error: 'You do not have permission to perform this action' });
+    }
+    next();
+  };
+}

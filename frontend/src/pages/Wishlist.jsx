@@ -1,0 +1,92 @@
+import { useNavigate, Link } from 'react-router-dom';
+import { Heart, ShoppingBag, Trash2, Star } from 'lucide-react';
+import Header from '../components/Header';
+import { useWishlist } from '../context/WishlistContext';
+import { useCart } from '../context/CartContext';
+
+export default function WishlistPage() {
+  const navigate = useNavigate();
+  const { items, loading, removeFromWishlist } = useWishlist();
+  const { addToCart } = useCart();
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Header />
+
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex items-center text-sm text-gray-600">
+            <Link to="/" className="text-teal-600 hover:text-teal-700">Home</Link>
+            <span className="mx-2">/</span>
+            <span className="text-gray-900">Wishlist</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <h1 className="text-2xl font-bold text-gray-900 mb-6">My Wishlist</h1>
+
+        {loading && <p className="text-gray-500">Loading wishlist…</p>}
+
+        {!loading && items.length === 0 && (
+          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+            <Heart className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+            <p className="text-gray-600 mb-4">Your wishlist is empty.</p>
+            <Link to="/" className="text-teal-600 hover:text-teal-700 font-medium">
+              Start browsing
+            </Link>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {items.map(({ id, product }) => (
+            <div
+              key={id}
+              className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow relative group"
+            >
+              <button
+                onClick={() => removeFromWishlist(product.id)}
+                className="absolute top-3 right-3 z-10 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-red-50 text-gray-500 hover:text-red-600"
+                title="Remove from wishlist"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+
+              <div
+                onClick={() => navigate(`/product/${product.id}`)}
+                className="aspect-square bg-gray-100 relative cursor-pointer"
+              >
+                <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
+              </div>
+
+              <div className="p-4">
+                <h3
+                  onClick={() => navigate(`/product/${product.id}`)}
+                  className="text-gray-900 font-medium mb-1 cursor-pointer hover:text-teal-600"
+                >
+                  {product.name}
+                </h3>
+                <div className="flex items-center mb-2">
+                  <div className="flex items-center text-yellow-400 mr-2">
+                    <Star className="w-4 h-4 fill-current" />
+                    <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
+                  </div>
+                  <span className="text-sm text-gray-500">({product.reviews_count})</span>
+                </div>
+                <p className="text-lg font-bold text-gray-900 mb-3">${Number(product.price).toFixed(2)}</p>
+                <button
+                  onClick={() => addToCart(product.id, 1).catch((err) => alert(err.message))}
+                  disabled={product.quantity === 0}
+                  className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span className="text-sm font-medium">{product.quantity === 0 ? 'Out of Stock' : 'Add to Cart'}</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

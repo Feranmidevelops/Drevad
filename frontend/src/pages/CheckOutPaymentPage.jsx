@@ -1,12 +1,17 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, User, Heart, ShoppingCart, Calendar, Lock } from 'lucide-react';
+import { Calendar, Lock } from 'lucide-react';
+import Header from '../components/Header';
+import { api, ApiError } from '../lib/api';
+import { useCart } from '../context/CartContext';
 
 export default function CheckoutPaymentPage() {
-    const navigate = useNavigate();
-  const [couponCode, setCouponCode] = useState('');
+  const navigate = useNavigate();
+  const { cart, refreshCart } = useCart();
   const [paymentMethod, setPaymentMethod] = useState('card');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -15,85 +20,44 @@ export default function CheckoutPaymentPage() {
     zipCode: '',
     mobileNumber: '',
     emailAddress: '',
-    cardholderName: 'Oluwaseun Adeyemi',
-    cardNumber: '5061 2345 6789 1234',
-    expiryDate: '09/2027',
-    cvv: '123'
+    cardholderName: '',
+    cardNumber: '',
+    expiryDate: '',
+    cvv: '',
   });
 
-  const orderItems = [
-    {
-      id: 1,
-      name: 'Apple iphone 13',
-      color: 'Pink',
-      price: 150.32,
-      image: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=200&h=200&fit=crop'
-    },
-    {
-      id: 2,
-      name: 'Smart watch',
-      color: 'Black',
-      price: 150.32,
-      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&h=200&fit=crop'
-    }
-  ];
-
-  const subtotal = 549.00;
-  const tax = 54.00;
-  const shipping = 0.00;
-  const total = 250.32;
+  const { items, subtotal, tax, shipping, total } = cart;
 
   const handleInputChange = (e) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
-  const handlePayment = () => {
-    console.log('Processing payment...', formData);
+  const handlePay = async () => {
+    setError('');
+    setSubmitting(true);
+    try {
+      const { order } = await api.post('/orders', {
+        deliveryName: `${formData.firstName} ${formData.lastName}`.trim(),
+        deliveryPhone: formData.mobileNumber,
+        deliveryAddress: `${formData.address}, ${formData.cityTown} ${formData.zipCode}`.trim(),
+        deliveryEmail: formData.emailAddress,
+        paymentMethod,
+      });
+      await refreshCart();
+      navigate(`/order-confirmation/${order.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl">
-                R
-              </div>
-            </div>
-
-            <div className="flex-1 max-w-md mx-8">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Search here..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-6">
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <User className="w-5 h-5" />
-                <span className="text-xs mt-1">Profile</span>
-              </button>
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <Heart className="w-5 h-5" />
-                <span className="text-xs mt-1">Wishlist</span>
-              </button>
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <ShoppingCart className="w-5 h-5" />
-                <span className="text-xs mt-1">Cart</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header />
 
       {/* Breadcrumb */}
       <div className="bg-white border-b border-gray-200">
@@ -118,17 +82,17 @@ export default function CheckoutPaymentPage() {
               <div className="flex items-center mb-6">
                 <h2 className="text-xl font-bold text-gray-900">Order Summary</h2>
                 <div className="ml-3 w-8 h-8 bg-teal-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
-                  {orderItems.length}
+                  {items.length}
                 </div>
               </div>
 
               <div className="space-y-4">
-                {orderItems.map((item) => (
+                {items.map((item) => (
                   <div key={item.id} className="flex items-center justify-between pb-4 border-b border-gray-200 last:border-0">
                     <div className="flex items-center space-x-4">
                       <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
                         <img
-                          src={item.image}
+                          src={item.imageUrl}
                           alt={item.name}
                           className="w-full h-full object-cover"
                         />
@@ -137,11 +101,11 @@ export default function CheckoutPaymentPage() {
                         <h3 className="text-base font-semibold text-gray-900 mb-1">
                           {item.name}
                         </h3>
-                        <p className="text-sm text-gray-600">Color : {item.color}</p>
+                        <p className="text-sm text-gray-600">Qty: {item.quantity}</p>
                       </div>
                     </div>
                     <div className="text-lg font-bold text-gray-900">
-                      ${item.price.toFixed(2)}
+                      ${item.lineTotal.toFixed(2)}
                     </div>
                   </div>
                 ))}
@@ -266,24 +230,11 @@ export default function CheckoutPaymentPage() {
             <div className="bg-white rounded-lg shadow-sm p-6">
               <h3 className="text-xl font-bold text-gray-900 mb-6">Payment Information</h3>
 
-              {/* Apply Discount */}
-              <div className="mb-6">
-                <label className="block text-sm font-semibold text-gray-900 mb-3">
-                  Apply Discount
-                </label>
-                <div className="flex space-x-2">
-                  <input
-                    type="text"
-                    placeholder="Enter Coupon Code"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value)}
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                  />
-                  <button className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-2 rounded-md font-medium transition-colors">
-                    Apply
-                  </button>
+              {error && (
+                <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">
+                  {error}
                 </div>
-              </div>
+              )}
 
               {/* Pay With */}
               <div className="mb-6">
@@ -316,14 +267,13 @@ export default function CheckoutPaymentPage() {
                 </div>
               </div>
 
-              {/* Card Information */}
+              {/* Card Information - collected for later gateway integration; not processed yet */}
               {paymentMethod === 'card' && (
                 <div className="mb-6">
                   <h4 className="text-sm font-semibold text-gray-900 mb-4">
                     Enter Card Information
                   </h4>
                   <div className="space-y-4">
-                    {/* Cardholder Name */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Cardholder Name
@@ -331,13 +281,13 @@ export default function CheckoutPaymentPage() {
                       <input
                         type="text"
                         name="cardholderName"
+                        placeholder="Name on card"
                         value={formData.cardholderName}
                         onChange={handleInputChange}
                         className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                       />
                     </div>
 
-                    {/* Card Number */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Card Number
@@ -345,13 +295,13 @@ export default function CheckoutPaymentPage() {
                       <input
                         type="text"
                         name="cardNumber"
+                        placeholder="0000 0000 0000 0000"
                         value={formData.cardNumber}
                         onChange={handleInputChange}
                         className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                       />
                     </div>
 
-                    {/* Expiry Date & CVV */}
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -361,6 +311,7 @@ export default function CheckoutPaymentPage() {
                           <input
                             type="text"
                             name="expiryDate"
+                            placeholder="MM/YYYY"
                             value={formData.expiryDate}
                             onChange={handleInputChange}
                             className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent pr-10"
@@ -376,6 +327,7 @@ export default function CheckoutPaymentPage() {
                           <input
                             type="text"
                             name="cvv"
+                            placeholder="123"
                             value={formData.cvv}
                             onChange={handleInputChange}
                             maxLength="3"
@@ -413,13 +365,11 @@ export default function CheckoutPaymentPage() {
 
               {/* Pay Button */}
               <button
-                onClick={() => {
-                  handlePayment();
-                  navigate('/order-confirmation');
-                }}
-                className="w-full bg-teal-600 hover:bg-teal-700 text-white py-3 rounded-md font-medium transition-colors"
+                onClick={handlePay}
+                disabled={submitting || items.length === 0}
+                className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-3 rounded-md font-medium transition-colors"
               >
-                Pay ${total.toFixed(2)}
+                {submitting ? 'Processing…' : `Pay $${total.toFixed(2)}`}
               </button>
             </div>
           </div>
@@ -429,57 +379,6 @@ export default function CheckoutPaymentPage() {
       {/* Footer */}
       <footer className="bg-gray-900 text-gray-300 mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
-            {/* Newsletter */}
-            <div>
-              <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl mb-6">
-                R
-              </div>
-              <p className="text-gray-400 mb-4">
-                Be the first to receive all the recent updates, articles, and valuable materials.
-              </p>
-              <div className="flex max-w-md">
-                <input
-                  type="email"
-                  placeholder="Email address"
-                  className="flex-1 px-4 py-3 bg-gray-800 border border-gray-700 rounded-l-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-white"
-                />
-                <button className="bg-teal-600 hover:bg-teal-700 text-white px-6 py-3 rounded-r-md font-medium transition-colors">
-                  Subscribe
-                </button>
-              </div>
-            </div>
-
-            {/* Footer Links */}
-            <div className="grid grid-cols-3 gap-8">
-              <div>
-                <h4 className="text-white font-semibold mb-4">Company</h4>
-                <ul className="space-y-2">
-                  <li><a href="#" className="hover:text-teal-400">About</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Security</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Blog</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Careers</a></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-white font-semibold mb-4">Help</h4>
-                <ul className="space-y-2">
-                  <li><a href="#" className="hover:text-teal-400">Support</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Shipping</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Returns</a></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="text-white font-semibold mb-4">Legal</h4>
-                <ul className="space-y-2">
-                  <li><a href="#" className="hover:text-teal-400">Terms</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Privacy</a></li>
-                  <li><a href="#" className="hover:text-teal-400">Cookies</a></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
           <div className="border-t border-gray-800 pt-8">
             <p className="text-center text-gray-500 text-sm">
               © 2023 Rayna. All rights reserved.

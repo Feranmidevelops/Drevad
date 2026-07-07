@@ -1,89 +1,33 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, User, Heart, ShoppingCart, ChevronLeft, ChevronRight, Star, ShoppingBag, Clock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Star, ShoppingBag, Clock } from 'lucide-react';
+import Header from '../components/Header';
+import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 
 export default function HomePage() {
-  const [currentSlide, setCurrentSlide] = useState(0);
   const navigate = useNavigate();
-  const products = [
-    {
-      id: 1,
-      name: 'Smart watch',
-      price: '$2,500',
-      rating: 4.8,
-      reviews: 83,
-      image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop'
-    },
-    {
-      id: 2,
-      name: 'P77 wireless headset',
-      price: '$3,995',
-      rating: 4.5,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop'
-    },
-    {
-      id: 3,
-      name: 'HDMI® Sony Camera',
-      price: '$2,699',
-      rating: 4.8,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=400&h=400&fit=crop'
-    },
-    {
-      id: 4,
-      name: 'HDMI® Sony Camera',
-      price: '$2,899',
-      rating: 4.8,
-      reviews: 11,
-      image: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=400&h=400&fit=crop'
+  const { user } = useAuth();
+  const { addToCart } = useCart();
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+    api.get('/products').then(({ products }) => setProducts(products)).catch(() => setProducts([]));
+  }, []);
+
+  const handleAddToCart = (productId) => {
+    if (!user) {
+      navigate('/login');
+      return;
     }
-  ];
+    addToCart(productId, 1).catch((err) => alert(err.message));
+  };
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header */}
-      <header className="border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <div className="flex items-center">
-              <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl">
-                R
-              </div>
-            </div>
-
-            {/* Search Bar */}
-            <div className="flex-1 max-w-md mx-8">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="text"
-                  placeholder="Search here"
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            {/* Right Menu */}
-            <div className="flex items-center space-x-6">
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <User className="w-5 h-5" />
-                <span className="text-xs mt-1">Profile</span>
-              </button>
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <Heart className="w-5 h-5" />
-                <span className="text-xs mt-1">Wishlist</span>
-              </button>
-              <button className="flex flex-col items-center text-gray-700 hover:text-teal-600">
-                <ShoppingCart className="w-5 h-5" />
-                <span className="text-xs mt-1">Cart</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header />
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -139,7 +83,10 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="relative rounded-xl overflow-hidden h-64 group cursor-pointer">
+            <div
+              onClick={() => navigate('/fashion')}
+              className="relative rounded-xl overflow-hidden h-64 group cursor-pointer"
+            >
               <img
                 src="https://images.unsplash.com/photo-1445205170230-053b83016050?w=600&h=400&fit=crop"
                 alt="Fashion"
@@ -151,7 +98,10 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="relative rounded-xl overflow-hidden h-64 group cursor-pointer">
+            <div
+              onClick={() => navigate('/groceries')}
+              className="relative rounded-xl overflow-hidden h-64 group cursor-pointer"
+            >
               <img
                 src="https://images.unsplash.com/photo-1610348725531-843dff563e2c?w=600&h=400&fit=crop"
                 alt="Groceries"
@@ -182,43 +132,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Product Grid - First Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-            {products.map((product) => (
-              <div key={product.id} className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow">
-                <div className="aspect-square bg-gray-100 relative">
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-4">
-                  <h3 className="text-gray-900 font-medium mb-1">{product.name}</h3>
-                  <div className="flex items-center mb-2">
-                    <div className="flex items-center text-yellow-400 mr-2">
-                      <Star className="w-4 h-4 fill-current" />
-                      <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
-                    </div>
-                    <span className="text-sm text-gray-500">({product.reviews})</span>
-                  </div>
-                  <p className="text-lg font-bold text-gray-900 mb-3">{product.price}</p>
-                  <button className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors">
-                    <ShoppingBag className="w-4 h-4" />
-                    <span className="text-sm font-medium">Add to Cart</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Product Grid - Second Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {products.map((product) => (
-              <div key={`${product.id}-2`} className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow">
+            {products.slice(0, 12).map((product) => (
+              <div
+                key={product.id}
+                onClick={() => navigate(`/product/${product.id}`)}
+                className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+              >
                 <div className="aspect-square bg-gray-100 relative">
                   <img
-                    src={product.image}
+                    src={product.image_url}
                     alt={product.name}
                     className="w-full h-full object-cover"
                   />
@@ -230,10 +153,13 @@ export default function HomePage() {
                       <Star className="w-4 h-4 fill-current" />
                       <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
                     </div>
-                    <span className="text-sm text-gray-500">({product.reviews})</span>
+                    <span className="text-sm text-gray-500">({product.reviews_count})</span>
                   </div>
-                  <p className="text-lg font-bold text-gray-900 mb-3">{product.price}</p>
-                  <button className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors">
+                  <p className="text-lg font-bold text-gray-900 mb-3">${Number(product.price).toFixed(2)}</p>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleAddToCart(product.id); }}
+                    className="w-full bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                  >
                     <ShoppingBag className="w-4 h-4" />
                     <span className="text-sm font-medium">Add to Cart</span>
                   </button>
