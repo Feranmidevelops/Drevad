@@ -1,0 +1,4 @@
+# SPA fallback: let React Router handle all client-side routes.
+# Without this, refreshing/deep-linking to routes like /login, /cart,
+# /reset-password or /admin/accept-invite returns Netlify's 404.
+/*    /index.html    200

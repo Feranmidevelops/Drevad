@@ -1,0 +1,20 @@
+# Netlify build + routing config for the Vite/React frontend.
+#
+# If this repo's frontend lives in a subfolder, set the "Base directory"
+# in Netlify to `frontend` (Site settings > Build & deploy). With base set
+# to frontend, the paths below are correct as-is.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SPA fallback (same effect as public/_redirects, kept here for clarity).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# NOTE: VITE_API_URL is NOT set here. Set it as an environment variable in
+# the Netlify dashboard (Site settings > Environment variables) so it is not
+# committed and can differ per deploy context, e.g.:
+#   VITE_API_URL = https://<your-render-service>.onrender.com/api
