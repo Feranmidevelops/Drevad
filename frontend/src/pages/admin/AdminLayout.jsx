@@ -22,15 +22,15 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-gray-50 lg:flex">
-      {/* Mobile top bar */}
-      <div className="lg:hidden flex items-center justify-between p-4 bg-white border-b border-gray-200">
+      {/* Mobile top bar - hamburger sits on the left, matching the side the drawer slides in from */}
+      <div className="lg:hidden flex items-center space-x-3 p-4 bg-white border-b border-gray-200">
+        <button onClick={() => setSidebarOpen(true)} className="press text-gray-700 p-1" aria-label="Open menu">
+          <Menu className="w-6 h-6" />
+        </button>
         <Link to="/" className="flex items-center space-x-2">
           <div className="w-9 h-9 bg-teal-600 rounded flex items-center justify-center text-white font-bold">R</div>
           <span className="font-semibold text-gray-900">Admin</span>
         </Link>
-        <button onClick={() => setSidebarOpen(true)} className="press text-gray-700 p-1" aria-label="Open menu">
-          <Menu className="w-6 h-6" />
-        </button>
       </div>
 
       {sidebarOpen && (

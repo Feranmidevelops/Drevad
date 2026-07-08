@@ -59,7 +59,8 @@ export default function AdminOrders() {
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Orders</h1>
 
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-gray-50 text-gray-600 text-left">
             <tr>
               <th className="px-4 py-3 font-medium">Order</th>
@@ -121,6 +122,7 @@ export default function AdminOrders() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

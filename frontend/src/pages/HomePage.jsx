@@ -243,7 +243,7 @@ export default function HomePage() {
           )}
 
           {status !== 'error' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {products.slice(0, 12).map((product) => (
                 <div
                   key={product.id}
@@ -257,23 +257,23 @@ export default function HomePage() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="p-4">
-                    <h3 className="text-gray-900 font-medium mb-1">{product.name}</h3>
+                  <div className="p-2 sm:p-4">
+                    <h3 className="text-gray-900 font-medium mb-1 text-sm sm:text-base truncate">{product.name}</h3>
                     <div className="flex items-center mb-2">
                       <div className="flex items-center text-yellow-400 mr-2">
-                        <Star className="w-4 h-4 fill-current" />
-                        <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
+                        <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                        <span className="text-xs sm:text-sm text-gray-700 ml-1">{product.rating}</span>
                       </div>
-                      <span className="text-sm text-gray-500">({product.reviews_count})</span>
+                      <span className="text-xs sm:text-sm text-gray-500">({product.reviews_count})</span>
                     </div>
-                    <p className="text-lg font-bold text-gray-900 mb-3">₦{Number(product.price).toFixed(2)}</p>
+                    <p className="text-base sm:text-lg font-bold text-gray-900 mb-2 sm:mb-3">₦{Number(product.price).toFixed(2)}</p>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleAddToCart(product.id); }}
                       disabled={busyIds.has(product.id)}
-                      className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                      className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-1.5 sm:py-2 rounded-md flex items-center justify-center space-x-1.5 sm:space-x-2 transition-colors"
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span className="text-sm font-medium">Add to Cart</span>
+                      <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <span className="text-xs sm:text-sm font-medium">Add to Cart</span>
                     </button>
                   </div>
                 </div>

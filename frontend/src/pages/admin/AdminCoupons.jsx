@@ -158,7 +158,7 @@ export default function AdminCoupons() {
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">{error}</div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Code</label>
               <input
@@ -272,7 +272,8 @@ export default function AdminCoupons() {
       )}
 
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-gray-50 text-gray-600 text-left">
             <tr>
               <th className="px-4 py-3 font-medium">Code</th>
@@ -331,6 +332,7 @@ export default function AdminCoupons() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

@@ -257,7 +257,7 @@ export default function CategoryPage({ category, searchQuery }) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
               {products.map((product) => (
                 <div
                   key={product.id}
@@ -268,9 +268,9 @@ export default function CategoryPage({ category, searchQuery }) {
                   <button
                     onClick={(e) => { e.stopPropagation(); handleToggleWishlist(product.id); }}
                     disabled={wishlistBusyIds.has(product.id)}
-                    className="press absolute top-3 right-3 z-10 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100 disabled:opacity-50"
+                    className="press absolute top-2 right-2 sm:top-3 sm:right-3 z-10 w-7 h-7 sm:w-8 sm:h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100 disabled:opacity-50"
                   >
-                    <Heart className={`w-4 h-4 ${isWishlisted(product.id) ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} />
+                    <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWishlisted(product.id) ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} />
                   </button>
 
                   {/* Product Image */}
@@ -283,25 +283,25 @@ export default function CategoryPage({ category, searchQuery }) {
                   </div>
 
                   {/* Product Info */}
-                  <div className="p-4">
-                    <h3 className="text-gray-900 font-medium mb-2 text-sm">
+                  <div className="p-2 sm:p-4">
+                    <h3 className="text-gray-900 font-medium mb-1 sm:mb-2 text-sm truncate">
                       {product.name}
                     </h3>
-                    <p className="text-lg font-bold text-gray-900 mb-2">₦{Number(product.price).toFixed(2)}</p>
-                    <div className="flex items-center mb-3">
+                    <p className="text-base sm:text-lg font-bold text-gray-900 mb-1 sm:mb-2">₦{Number(product.price).toFixed(2)}</p>
+                    <div className="flex items-center mb-2 sm:mb-3">
                       <div className="flex items-center text-yellow-400 mr-2">
-                        <Star className="w-4 h-4 fill-current" />
-                        <span className="text-sm text-gray-700 ml-1">{product.rating}</span>
+                        <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+                        <span className="text-xs sm:text-sm text-gray-700 ml-1">{product.rating}</span>
                       </div>
-                      <span className="text-sm text-gray-500">({product.reviews_count})</span>
+                      <span className="text-xs sm:text-sm text-gray-500">({product.reviews_count})</span>
                     </div>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleAddToCart(product.id); }}
                       disabled={product.quantity === 0 || busyIds.has(product.id)}
-                      className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-2 rounded-md flex items-center justify-center space-x-2 transition-colors"
+                      className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white py-1.5 sm:py-2 rounded-md flex items-center justify-center space-x-1.5 sm:space-x-2 transition-colors"
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span className="text-sm font-medium">{product.quantity === 0 ? 'Out of Stock' : 'Add to Cart'}</span>
+                      <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <span className="text-xs sm:text-sm font-medium">{product.quantity === 0 ? 'Out of Stock' : 'Add to Cart'}</span>
                     </button>
                   </div>
                 </div>

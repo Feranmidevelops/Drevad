@@ -101,7 +101,8 @@ export default function AdminInvites() {
       </form>
 
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[560px]">
           <thead className="bg-gray-50 text-gray-600 text-left">
             <tr>
               <th className="px-4 py-3 font-medium">Email</th>
@@ -139,6 +140,7 @@ export default function AdminInvites() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
