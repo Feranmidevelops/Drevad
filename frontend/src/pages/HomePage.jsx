@@ -117,7 +117,7 @@ export default function HomePage() {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Hero Banner */}
-        <div className="relative bg-gradient-to-r from-gray-900 to-gray-800 rounded-2xl overflow-hidden mb-12 h-80">
+        <div className="relative bg-gradient-to-r from-gray-900 to-gray-800 rounded-2xl overflow-hidden mb-12 h-72 sm:h-80">
           <div className="absolute inset-0">
             <img
               src={slide.image}
@@ -125,17 +125,17 @@ export default function HomePage() {
               className="w-full h-full object-cover opacity-50 transition-opacity duration-500"
             />
           </div>
-          <div className="relative h-full pl-20 flex items-center px-12">
+          <div className="relative h-full flex items-center px-12">
             <div className="text-white max-w-xl">
-              <div className="text-teal-400 text-sm font-semibold mb-2 uppercase tracking-wide">
+              <div className="text-teal-400 text-xs sm:text-sm font-semibold mb-2 uppercase tracking-wide">
                 {slide.eyebrow}
               </div>
-              <h1 className="text-5xl font-bold mb-6 leading-tight">
+              <h1 className="text-2xl sm:text-5xl font-bold mb-4 sm:mb-6 leading-tight">
                 {slide.title}
               </h1>
               <button
                 onClick={() => navigate(slide.path)}
-                className="press bg-teal-600 hover:bg-teal-700 text-white px-6 py-3 rounded-md font-medium transition-colors"
+                className="press bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 sm:px-6 sm:py-3 rounded-md font-medium text-sm sm:text-base transition-colors"
               >
                 {slide.cta}
               </button>
@@ -146,20 +146,20 @@ export default function HomePage() {
           <button
             onClick={goToPrevSlide}
             aria-label="Previous slide"
-            className="press absolute left-4 top-1/2 transform -translate-y-1/2 bg-white rounded-full p-2 shadow-lg hover:bg-gray-100"
+            className="press absolute left-2 sm:left-4 top-1/2 transform -translate-y-1/2 bg-white rounded-full p-1.5 sm:p-2 shadow-lg hover:bg-gray-100"
           >
-            <ChevronLeft className="w-6 h-6 text-gray-800" />
+            <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6 text-gray-800" />
           </button>
           <button
             onClick={goToNextSlide}
             aria-label="Next slide"
-            className="press absolute right-4 top-1/2 transform -translate-y-1/2 bg-white rounded-full p-2 shadow-lg hover:bg-gray-100"
+            className="press absolute right-2 sm:right-4 top-1/2 transform -translate-y-1/2 bg-white rounded-full p-1.5 sm:p-2 shadow-lg hover:bg-gray-100"
           >
-            <ChevronRight className="w-6 h-6 text-gray-800" />
+            <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 text-gray-800" />
           </button>
 
           {/* Slide indicators */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
+          <div className="absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 flex space-x-2">
             {HERO_SLIDES.map((_, i) => (
               <button
                 key={i}
