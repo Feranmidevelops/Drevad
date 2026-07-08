@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
 import { Package, ClipboardList, UserPlus, LogOut, Tag, BarChart3, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -10,9 +10,15 @@ const navItemClass = ({ isActive }) =>
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const closeSidebar = () => setSidebarOpen(false);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/');
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 lg:flex">
@@ -78,7 +84,7 @@ export default function AdminLayout() {
 
         <div className="p-4 border-t border-gray-200">
           <button
-            onClick={logout}
+            onClick={handleLogout}
             className="press w-full flex items-center space-x-3 px-4 py-2.5 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100"
           >
             <LogOut className="w-4 h-4" />

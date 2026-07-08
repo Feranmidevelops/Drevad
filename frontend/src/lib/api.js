@@ -1,13 +1,16 @@
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
-const TOKEN_KEY = 'drevad_token';
 
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+// The access token lives in memory only (never localStorage/sessionStorage),
+// so it can't be read by an XSS payload that persists across reloads. It's
+// re-derived from the httpOnly refresh cookie via attemptRefresh() on mount.
+let accessToken = null;
+
+export function getAccessToken() {
+  return accessToken;
 }
 
-export function setToken(token) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+export function setAccessToken(token) {
+  accessToken = token;
 }
 
 export class ApiError extends Error {
@@ -18,16 +21,72 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, auth = true } = {}) {
+function readCookie(name) {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+let refreshPromise = null;
+
+// Cookie-authenticated (no Bearer header) - the CSRF header is read from the
+// non-httpOnly drevad_csrf cookie set alongside the refresh cookie. Callers
+// that overlap (e.g. two 401s at once) share one in-flight request.
+export function attemptRefresh() {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'x-csrf-token': readCookie('drevad_csrf') || '' },
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          accessToken = null;
+          return null;
+        }
+        const data = await res.json();
+        accessToken = data.accessToken;
+        return data.accessToken;
+      })
+      .catch(() => {
+        accessToken = null;
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+export async function logoutRequest() {
+  await fetch(`${BASE_URL}/auth/logout`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'x-csrf-token': readCookie('drevad_csrf') || '' },
+  }).catch(() => {});
+  accessToken = null;
+}
+
+async function request(path, { method = 'GET', body, auth = true, _retried = false } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  const token = getToken();
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
+  if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
+    credentials: 'include',
     body: body ? JSON.stringify(body) : undefined,
   });
+
+  // A 401 on an authenticated call likely means the 15-minute access token
+  // expired - try one silent refresh-and-retry before surfacing it as a
+  // real error. Skip for the refresh/login calls themselves to avoid a loop.
+  if (res.status === 401 && auth && !_retried && path !== '/auth/refresh') {
+    const newToken = await attemptRefresh();
+    if (newToken) {
+      return request(path, { method, body, auth, _retried: true });
+    }
+  }
 
   const data = await res.json().catch(() => ({}));
 
@@ -38,12 +97,19 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
   return data;
 }
 
-async function upload(path, formData) {
+async function upload(path, formData, { _retried = false } = {}) {
   const headers = {};
-  const token = getToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  const res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers, body: formData });
+  const res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers, credentials: 'include', body: formData });
+
+  if (res.status === 401 && !_retried) {
+    const newToken = await attemptRefresh();
+    if (newToken) {
+      return upload(path, formData, { _retried: true });
+    }
+  }
+
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {

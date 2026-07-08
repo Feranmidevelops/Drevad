@@ -1,4 +1,6 @@
 import { supabase } from '../config/supabase.js';
+import { findUsersByRole } from './user.service.js';
+import { sendOrderPlacedEmail } from './email.service.js';
 
 async function attachItems(orders) {
   if (orders.length === 0) return [];
@@ -57,6 +59,19 @@ export async function listAllOrders() {
 }
 
 export async function updateOrderStatus(orderId, status) {
+  // Cancelling an order that's still awaiting card payment goes through the
+  // same restock path as an abandoned checkout, so stock reserved against a
+  // payment that's never coming isn't left stranded. A paid or COD order
+  // being cancelled is a refund/ops matter, out of scope here - it just gets
+  // the plain status update below.
+  if (status === 'cancelled') {
+    const existing = await getOrderById(orderId);
+    if (existing?.payment_status === 'pending') {
+      await cancelOrder(orderId);
+      return getOrderById(orderId);
+    }
+  }
+
   const { data, error } = await supabase
     .from('orders')
     .update({ status })
@@ -65,4 +80,31 @@ export async function updateOrderStatus(orderId, status) {
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+// Restocks the reserved quantity and marks the order cancelled - used when a
+// shopper abandons the Paystack popup and by the admin cancel path above.
+// Idempotent: returns false (no-op) if the order isn't still awaiting payment.
+export async function cancelOrder(orderId) {
+  const { data, error } = await supabase.rpc('cancel_unpaid_order', { p_order_id: orderId });
+  if (error) throw error;
+  return data;
+}
+
+// Fire-and-forget - called right after a COD order is created, or right
+// after a card order settles as paid. Never throws: a failed notification
+// must never fail or delay the order/payment flow it's reporting on.
+export async function notifyOrderPlaced(order) {
+  try {
+    const recipients = await findUsersByRole(['sales_admin', 'super_admin']);
+    const to = recipients.map((r) => r.email).join(',');
+    if (!to) {
+      console.warn(`No sales_admin/super_admin recipients found - skipping order notification for order ${order.id}.`);
+      return;
+    }
+    const { sent } = await sendOrderPlacedEmail({ to, order });
+    if (sent) console.log(`Order notification sent to ${to} for order ${order.id}.`);
+  } catch (err) {
+    console.error('Failed to send order-placed notification:', err.message);
+  }
 }

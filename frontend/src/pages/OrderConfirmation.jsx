@@ -85,7 +85,7 @@ export default function OrderConfirmationPage() {
                       <p className="text-sm text-gray-600">Qty: {item.quantity}</p>
                     </div>
                     <div className="text-lg font-bold text-gray-900">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      ₦{(item.price * item.quantity).toFixed(2)}
                     </div>
                   </div>
                 ))}
@@ -116,27 +116,27 @@ export default function OrderConfirmationPage() {
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Sub Total</span>
-                  <span className="font-medium text-gray-900">${order.subtotal.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{order.subtotal.toFixed(2)}</span>
                 </div>
                 {Number(order.discount) > 0 && (
                   <div className="flex justify-between text-sm text-teal-700">
                     <span>Discount {order.coupon_code && `(${order.coupon_code})`}</span>
-                    <span className="font-medium">-${Number(order.discount).toFixed(2)}</span>
+                    <span className="font-medium">-₦{Number(order.discount).toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax</span>
-                  <span className="font-medium text-gray-900">${order.tax.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{order.tax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Shipping</span>
-                  <span className="font-medium text-gray-900">${order.shipping.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{order.shipping.toFixed(2)}</span>
                 </div>
               </div>
 
               <div className="flex justify-between text-base font-bold text-gray-900 pt-4 border-t border-gray-200 mb-6">
                 <span>Total</span>
-                <span>${order.total.toFixed(2)}</span>
+                <span>₦{order.total.toFixed(2)}</span>
               </div>
 
               <div className="mb-6">
@@ -144,6 +144,11 @@ export default function OrderConfirmationPage() {
                 <p className="text-sm text-gray-700 capitalize">
                   {order.payment_method === 'card' ? 'Debit/Credit Card' : 'Pay on Delivery'}
                 </p>
+                {order.payment_method === 'card' && order.payment_status !== 'paid' && (
+                  <p className={`text-sm mt-1 ${order.payment_status === 'failed' ? 'text-red-600' : 'text-amber-600'}`}>
+                    {order.payment_status === 'failed' ? 'Payment failed' : 'Payment pending confirmation'}
+                  </p>
+                )}
               </div>
 
               <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 mb-6 flex items-start space-x-3">

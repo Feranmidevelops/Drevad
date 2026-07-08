@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { api, setToken, ApiError } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 
 export default function AcceptInvitePage() {
   const [searchParams] = useSearchParams();
@@ -27,14 +27,13 @@ export default function AcceptInvitePage() {
 
     setSubmitting(true);
     try {
-      const { token: jwt } = await api.post(
+      await api.post(
         '/admin/invites/accept',
         { token, name: form.name, password: form.password },
         { auth: false }
       );
-      setToken(jwt);
-      // Full reload so AuthProvider re-initializes from the freshly stored
-      // token (it only reads localStorage on mount).
+      // The response already set the httpOnly refresh cookie - a full
+      // reload lets AuthProvider redeem it via attemptRefresh() on mount.
       window.location.href = '/admin';
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');

@@ -10,5 +10,6 @@ router.use(requireAuth);
 router.post('/', validateBody(orderController.createOrderSchema), orderController.createOrder);
 router.get('/', orderController.listMyOrders);
 router.get('/:id', orderController.getMyOrder);
+router.post('/:id/cancel', orderController.cancelMyOrder);
 
 export default router;

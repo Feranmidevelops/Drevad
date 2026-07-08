@@ -242,7 +242,7 @@ function ProductDetailView({ id }) {
             </div>
 
             {/* Price */}
-            <div className="text-3xl font-bold text-gray-900 mb-6">${Number(product.price).toFixed(2)}</div>
+            <div className="text-3xl font-bold text-gray-900 mb-6">₦{Number(product.price).toFixed(2)}</div>
 
             {/* Stock */}
             <p className={`text-sm mb-4 ${product.quantity > 0 ? 'text-gray-600' : 'text-red-600 font-medium'}`}>
@@ -481,7 +481,7 @@ function ProductDetailView({ id }) {
                 </div>
                 <div className="p-4">
                   <h3 className="text-gray-900 font-medium mb-1">{item.name}</h3>
-                  <p className="text-lg font-bold text-gray-900 mb-2">${Number(item.price).toFixed(2)}</p>
+                  <p className="text-lg font-bold text-gray-900 mb-2">₦{Number(item.price).toFixed(2)}</p>
                   <div className="flex items-center mb-3">
                     <div className="flex items-center text-yellow-400 mr-2">
                       <Star className="w-4 h-4 fill-current" />

@@ -61,7 +61,12 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700">Password</label>
+                <Link to="/forgot-password" className="text-sm text-teal-600 hover:text-teal-700 font-medium">
+                  Forgot password?
+                </Link>
+              </div>
               <input
                 type="password"
                 name="password"
@@ -74,7 +79,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white py-3 rounded-md font-medium transition-colors"
+              className="press w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white py-3 rounded-md font-medium transition-colors"
             >
               {submitting ? 'Logging in…' : 'Log in'}
             </button>

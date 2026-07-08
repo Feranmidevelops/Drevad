@@ -123,7 +123,7 @@ export default function CheckoutPage() {
 
                     <div className="flex-1">
                       <h3 className="text-base font-semibold text-gray-900 mb-1">{item.name}</h3>
-                      <p className="text-sm text-gray-600">${item.price.toFixed(2)} each</p>
+                      <p className="text-sm text-gray-600">₦{item.price.toFixed(2)} each</p>
                     </div>
 
                     <div className="flex items-center space-x-3">
@@ -158,7 +158,7 @@ export default function CheckoutPage() {
                     </div>
 
                     <div className="text-lg font-bold text-gray-900 min-w-[80px] text-right">
-                      ${item.lineTotal.toFixed(2)}
+                      ₦{item.lineTotal.toFixed(2)}
                     </div>
                   </div>
                 ))}
@@ -206,27 +206,27 @@ export default function CheckoutPage() {
               <div className="space-y-3 mb-6">
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Sub Total</span>
-                  <span className="font-medium text-gray-900">${subtotal.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{subtotal.toFixed(2)}</span>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-sm text-teal-700">
                     <span>Discount</span>
-                    <span className="font-medium">-${discount.toFixed(2)}</span>
+                    <span className="font-medium">-₦{discount.toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Tax (10%)</span>
-                  <span className="font-medium text-gray-900">${discountedTax.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{discountedTax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-600">
                   <span>Shipping</span>
-                  <span className="font-medium text-gray-900">${shipping.toFixed(2)}</span>
+                  <span className="font-medium text-gray-900">₦{shipping.toFixed(2)}</span>
                 </div>
               </div>
 
               <div className="flex justify-between text-base font-bold text-gray-900 pt-4 border-t border-gray-200 mb-6">
                 <span>Total</span>
-                <span>${discountedTotal.toFixed(2)}</span>
+                <span>₦{discountedTotal.toFixed(2)}</span>
               </div>
 
               <div className="space-y-3">

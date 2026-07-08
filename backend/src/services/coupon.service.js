@@ -53,7 +53,7 @@ export function previewDiscount(coupon, subtotal) {
     return { valid: false, message: 'Coupon usage limit has been reached' };
   }
   if (subtotal < coupon.min_order_amount) {
-    return { valid: false, message: `Minimum order of $${Number(coupon.min_order_amount).toFixed(2)} required for this coupon` };
+    return { valid: false, message: `Minimum order of ₦${Number(coupon.min_order_amount).toFixed(2)} required for this coupon` };
   }
 
   let discount =

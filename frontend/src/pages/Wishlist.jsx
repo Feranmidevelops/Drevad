@@ -108,7 +108,7 @@ export default function WishlistPage() {
                   </div>
                   <span className="text-sm text-gray-500">({product.reviews_count})</span>
                 </div>
-                <p className="text-lg font-bold text-gray-900 mb-3">${Number(product.price).toFixed(2)}</p>
+                <p className="text-lg font-bold text-gray-900 mb-3">₦{Number(product.price).toFixed(2)}</p>
                 <button
                   onClick={() => handleAddToCart(product.id)}
                   disabled={product.quantity === 0 || busyIds.has(product.id)}

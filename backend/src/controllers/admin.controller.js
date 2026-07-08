@@ -8,7 +8,7 @@ import {
   listInvites as listInviteRecords,
 } from '../services/invite.service.js';
 import { findUserByEmail, createUser } from '../services/user.service.js';
-import { signToken } from '../utils/jwt.js';
+import { issueSession } from './auth.controller.js';
 import { sendInviteEmail } from '../services/email.service.js';
 
 const SALT_ROUNDS = 12;
@@ -104,8 +104,7 @@ export async function acceptInvite(req, res, next) {
     const user = await createUser({ name, email: invite.email, passwordHash, role: invite.role });
     await markInviteAccepted(invite.id);
 
-    const jwtToken = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
-    res.status(201).json({ token: jwtToken, user });
+    res.status(201).json(await issueSession(res, user));
   } catch (err) {
     next(err);
   }
