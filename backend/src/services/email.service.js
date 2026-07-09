@@ -70,6 +70,66 @@ export async function sendOrderPlacedEmail({ to, order }) {
   return { sent: true };
 }
 
+const ORDER_STATUS_COPY = {
+  shipped: {
+    subject: 'Your order has shipped',
+    heading: 'Your order is on its way!',
+    body: 'Good news - your order has shipped and is on its way to you.',
+  },
+  delivered: {
+    subject: 'Your order has been delivered',
+    heading: 'Your order has been delivered',
+    body: 'Your order has been marked as delivered. We hope you enjoy it!',
+  },
+  cancelled: {
+    subject: 'Your order has been cancelled',
+    heading: 'Your order has been cancelled',
+    body: 'Your order has been cancelled. If you were charged for this order, any applicable refund will be processed separately.',
+  },
+};
+
+// Customer-facing - sent to the email the shopper entered at checkout
+// (order.delivery_email), not necessarily their account email. Only called
+// for the three statuses a customer actually needs to know about (see
+// notifyOrderStatusChange in order.service.js) - "pending"/"processing"
+// don't get an email.
+export async function sendOrderStatusUpdateEmail({ to, order, status }) {
+  if (!isEmailConfigured) {
+    console.warn(`GMAIL_USER/GMAIL_APP_PASSWORD not set - skipping status notification for order ${order.id}.`);
+    return { sent: false };
+  }
+  if (!to) return { sent: false };
+
+  const copy = ORDER_STATUS_COPY[status];
+  if (!copy) return { sent: false };
+
+  const orderNumber = order.id.slice(0, 8).toUpperCase();
+  const trackUrl = `${process.env.CLIENT_ORIGIN}/track-order/${order.id}`;
+
+  await transporter.sendMail({
+    from: `"Drevad" <${process.env.GMAIL_USER}>`,
+    to,
+    subject: `${copy.subject} - #${orderNumber}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #1f2937;">
+        <div style="width: 40px; height: 40px; background: #0d9488; border-radius: 6px; color: white; font-weight: bold; font-size: 20px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px;">R</div>
+        <h2 style="color: #111827;">${copy.heading}</h2>
+        <p>Order #${orderNumber}</p>
+        <p>${copy.body}</p>
+        <a href="${trackUrl}" style="display: inline-block; background: #0d9488; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; margin: 16px 0;">
+          Track your order
+        </a>
+        <p style="color: #6b7280; font-size: 13px; margin-top: 24px;">
+          If the button doesn't work, copy and paste this link into your browser:<br />
+          <a href="${trackUrl}" style="color: #0d9488;">${trackUrl}</a>
+        </p>
+      </div>
+    `,
+  });
+
+  return { sent: true };
+}
+
 export async function sendPasswordResetEmail({ to, resetUrl }) {
   if (!isEmailConfigured) {
     console.warn(`GMAIL_USER/GMAIL_APP_PASSWORD not set - skipping password reset email to ${to}.`);

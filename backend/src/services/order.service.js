@@ -1,6 +1,8 @@
 import { supabase } from '../config/supabase.js';
 import { findUsersByRole } from './user.service.js';
-import { sendOrderPlacedEmail } from './email.service.js';
+import { sendOrderPlacedEmail, sendOrderStatusUpdateEmail } from './email.service.js';
+
+const NOTIFIED_STATUSES = new Set(['shipped', 'delivered', 'cancelled']);
 
 async function attachItems(orders) {
   if (orders.length === 0) return [];
@@ -106,5 +108,20 @@ export async function notifyOrderPlaced(order) {
     if (sent) console.log(`Order notification sent to ${to} for order ${order.id}.`);
   } catch (err) {
     console.error('Failed to send order-placed notification:', err.message);
+  }
+}
+
+// Fire-and-forget - called after an admin-driven status change (see
+// order.controller.js's updateStatus). Customer-facing, sent to whatever
+// email the shopper entered at checkout. Only fires for the statuses a
+// customer actually needs to hear about; same never-throws contract as
+// notifyOrderPlaced above.
+export async function notifyOrderStatusChange(order, status) {
+  if (!NOTIFIED_STATUSES.has(status)) return;
+  try {
+    const { sent } = await sendOrderStatusUpdateEmail({ to: order.delivery_email, order, status });
+    if (sent) console.log(`Order status notification (${status}) sent to ${order.delivery_email} for order ${order.id}.`);
+  } catch (err) {
+    console.error('Failed to send order-status notification:', err.message);
   }
 }

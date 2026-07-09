@@ -103,6 +103,7 @@ export async function updateStatus(req, res, next) {
   try {
     const order = await orderService.updateOrderStatus(req.params.id, req.body.status);
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    orderService.notifyOrderStatusChange(order, order.status);
     res.json({ order });
   } catch (err) {
     next(err);

@@ -213,23 +213,23 @@ export default function AdminProducts() {
         <ArrowLeft className="w-4 h-4" />
         Back to dashboard
       </Link>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Products</h1>
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {user?.role === 'super_admin' && (
             <Link
               to="/admin/products/import"
-              className="press flex items-center space-x-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-md font-medium"
+              className="press flex items-center gap-1.5 sm:gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-1.5 sm:px-4 sm:py-2 rounded-md font-medium text-xs sm:text-sm whitespace-nowrap"
             >
-              <FileUp className="w-4 h-4" />
+              <FileUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Import CSV</span>
             </Link>
           )}
           <button
             onClick={startCreate}
-            className="press flex items-center space-x-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md font-medium"
+            className="press flex items-center gap-1.5 sm:gap-2 bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-md font-medium text-xs sm:text-sm whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Add Product</span>
           </button>
         </div>
