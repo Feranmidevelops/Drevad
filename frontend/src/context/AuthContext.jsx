@@ -37,8 +37,15 @@ export function AuthProvider({ children }) {
     return user;
   }, []);
 
+  // Deliberately does not sign the user in - the account is created, then
+  // the caller (Signup.jsx) sends them to /login to sign in themselves.
   const register = useCallback(async (name, email, password) => {
-    const { accessToken, user } = await api.post('/auth/register', { name, email, password }, { auth: false });
+    const { user } = await api.post('/auth/register', { name, email, password }, { auth: false });
+    return user;
+  }, []);
+
+  const adminLogin = useCallback(async (email, password) => {
+    const { accessToken, user } = await api.post('/auth/admin-login', { email, password }, { auth: false });
     setAccessToken(accessToken);
     setUser(user);
     return user;
@@ -58,7 +65,7 @@ export function AuthProvider({ children }) {
   const isAdmin = !!user && ADMIN_ROLES.includes(user.role);
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, login, register, adminLogin, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

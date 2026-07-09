@@ -11,12 +11,16 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState(
+    location.state?.justRegistered ? 'Account created successfully. Please sign in.' : ''
+  );
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccessMessage('');
     setSubmitting(true);
     try {
       await login(form.email, form.password);
@@ -41,6 +45,12 @@ export default function LoginPage() {
         <div className="bg-white rounded-lg shadow-sm p-8">
           <h1 className="text-2xl font-bold text-gray-900 mb-1">Welcome back</h1>
           <p className="text-gray-600 mb-6 text-sm">Log in to add items to your cart and check out.</p>
+
+          {successMessage && (
+            <div className="mb-4 bg-teal-50 border border-teal-200 text-teal-700 text-sm rounded-md px-4 py-3">
+              {successMessage}
+            </div>
+          )}
 
           {error && (
             <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">

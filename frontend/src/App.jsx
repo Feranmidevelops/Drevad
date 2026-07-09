@@ -15,12 +15,14 @@ import WishlistPage from "./pages/Wishlist";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/Login";
 import SignupPage from "./pages/Signup";
+import AdminLoginPage from "./pages/AdminLogin";
 import ForgotPasswordPage from "./pages/ForgotPassword";
 import ResetPasswordPage from "./pages/ResetPassword";
 import AcceptInvitePage from "./pages/AcceptInvite";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminIndex from "./pages/admin/AdminIndex";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductImport from "./pages/admin/AdminProductImport";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminInvites from "./pages/admin/AdminInvites";
 import AdminCoupons from "./pages/admin/AdminCoupons";
@@ -38,6 +40,7 @@ function App() {
       <Route path="/search" element={<SearchResultsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/admin/accept-invite" element={<AcceptInvitePage />} />
@@ -112,6 +115,14 @@ function App() {
           element={
             <RequireRole roles={['super_admin', 'sales_admin']}>
               <AdminProducts />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="products/import"
+          element={
+            <RequireRole roles={['super_admin']}>
+              <AdminProductImport />
             </RequireRole>
           }
         />

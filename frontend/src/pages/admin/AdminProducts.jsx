@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Trash2, Plus, X, ChevronLeft, ChevronRight, Search, Upload, Percent, ArrowLeft } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, ChevronLeft, ChevronRight, Search, Upload, Percent, ArrowLeft, FileUp } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useConfirm } from '../../context/ConfirmContext';
 
@@ -22,6 +23,7 @@ function rowsToSpecs(rows) {
 }
 
 export default function AdminProducts() {
+  const { user } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const [products, setProducts] = useState([]);
@@ -213,13 +215,24 @@ export default function AdminProducts() {
       </Link>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Products</h1>
-        <button
-          onClick={startCreate}
-          className="press flex items-center space-x-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md font-medium"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Product</span>
-        </button>
+        <div className="flex items-center space-x-3">
+          {user?.role === 'super_admin' && (
+            <Link
+              to="/admin/products/import"
+              className="press flex items-center space-x-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-md font-medium"
+            >
+              <FileUp className="w-4 h-4" />
+              <span>Import CSV</span>
+            </Link>
+          )}
+          <button
+            onClick={startCreate}
+            className="press flex items-center space-x-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md font-medium"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Product</span>
+          </button>
+        </div>
       </div>
 
       {showForm && (

@@ -78,6 +78,10 @@ export async function issueSession(res, user) {
 
 // Public sign-up always creates a plain 'user' account - admin roles can
 // only be granted via an accepted invite (see admin.controller.js).
+//
+// Deliberately does NOT issue a session - the frontend sends the user to
+// /login to sign in with the credentials they just created, rather than
+// auto-logging them in here.
 export async function register(req, res, next) {
   try {
     const { name, email, password } = req.body;
@@ -90,7 +94,7 @@ export async function register(req, res, next) {
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
     const user = await createUser({ name, email, passwordHash, role: 'user' });
 
-    res.status(201).json(await issueSession(res, user));
+    res.status(201).json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (err) {
     next(err);
   }
@@ -108,6 +112,37 @@ export async function login(req, res, next) {
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) {
       return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    res.json(await issueSession(res, user));
+  } catch (err) {
+    next(err);
+  }
+}
+
+const ADMIN_ROLES = ['super_admin', 'sales_admin', 'finance_admin'];
+
+// POST /auth/admin-login - a separate, stricter entry point for the admin
+// dashboard. Credentials are checked identically to normal login, but a
+// valid non-admin account is rejected here rather than being signed in -
+// the regular /login endpoint is untouched and still works for everyone,
+// admins included.
+export async function adminLogin(req, res, next) {
+  try {
+    const { email, password } = req.body;
+
+    const user = await findUserByEmail(email);
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const valid = await bcrypt.compare(password, user.password_hash);
+    if (!valid) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    if (!ADMIN_ROLES.includes(user.role)) {
+      return res.status(403).json({ error: 'Access denied. Admins only.' });
     }
 
     res.json(await issueSession(res, user));

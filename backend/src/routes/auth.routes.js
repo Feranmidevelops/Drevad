@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   register,
   login,
+  adminLogin,
   refresh,
   logout,
   me,
@@ -24,6 +25,7 @@ const router = Router();
 
 router.post('/register', validateBody(registerSchema), register);
 router.post('/login', validateBody(loginSchema), login);
+router.post('/admin-login', validateBody(loginSchema), adminLogin);
 router.post('/refresh', requireCsrf, refresh);
 router.post('/logout', requireCsrf, logout);
 router.post('/forgot-password', validateBody(forgotPasswordSchema), forgotPassword);

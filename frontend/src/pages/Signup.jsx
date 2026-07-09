@@ -30,8 +30,7 @@ export default function SignupPage() {
     setSubmitting(true);
     try {
       await register(form.name, form.email, form.password);
-      const redirectTo = location.state?.from?.pathname || '/';
-      navigate(redirectTo, { replace: true });
+      navigate('/login', { replace: true, state: { justRegistered: true, from: location.state?.from } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     } finally {
