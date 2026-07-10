@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Minus, Plus, Trash2, Tag, X } from 'lucide-react';
 import Header from '../components/Header';
+import Footer from '../components/Footer';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -249,14 +250,7 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      <footer className="bg-gray-900 text-gray-300 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="w-10 h-10 bg-teal-600 rounded flex items-center justify-center text-white font-bold text-xl mb-6">
-            R
-          </div>
-          <p className="text-center text-gray-500 text-sm">© 2023 Rayna. All rights reserved.</p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

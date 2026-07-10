@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Check, Package, Truck, CheckCircle2, Mail } from 'lucide-react';
 import Header from '../components/Header';
+import Footer from '../components/Footer';
 import { api } from '../lib/api';
 
 export default function OrderConfirmationPage() {
@@ -199,13 +200,7 @@ export default function OrderConfirmationPage() {
         </div>
       </div>
 
-      <footer className="bg-gray-900 text-gray-300 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <div className="border-t border-gray-800 pt-8">
-            <p className="text-center text-gray-500 text-sm">© 2023 Rayna. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

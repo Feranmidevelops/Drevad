@@ -19,6 +19,9 @@ import AdminLoginPage from "./pages/AdminLogin";
 import ForgotPasswordPage from "./pages/ForgotPassword";
 import ResetPasswordPage from "./pages/ResetPassword";
 import AcceptInvitePage from "./pages/AcceptInvite";
+import TermsOfServicePage from "./pages/TermsOfService";
+import PrivacyPolicyPage from "./pages/PrivacyPolicy";
+import RefundPolicyPage from "./pages/RefundPolicy";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminIndex from "./pages/admin/AdminIndex";
 import AdminProducts from "./pages/admin/AdminProducts";
@@ -43,6 +46,9 @@ function App() {
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/terms" element={<TermsOfServicePage />} />
+      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+      <Route path="/refund-policy" element={<RefundPolicyPage />} />
       <Route path="/admin/accept-invite" element={<AcceptInvitePage />} />
       <Route
         path="/cart"
