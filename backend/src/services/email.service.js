@@ -4,14 +4,14 @@ const ROLE_LABELS = { sales_admin: 'Sales Admin', finance_admin: 'Finance Admin'
 
 export async function sendInviteEmail({ to, role, acceptUrl, invitedByName }) {
   if (!isEmailConfigured) {
-    console.warn(`GMAIL_USER/GMAIL_APP_PASSWORD not set - skipping invite email to ${to}.`);
+    console.warn(`SMTP_HOST/SMTP_USER/SMTP_PASS not set - skipping invite email to ${to}.`);
     return { sent: false };
   }
 
   const roleLabel = ROLE_LABELS[role] || role;
 
   await transporter.sendMail({
-    from: `"Drevad" <${process.env.GMAIL_USER}>`,
+    from: process.env.EMAIL_FROM,
     to,
     subject: `You've been invited as a ${roleLabel} on Drevad`,
     html: `
@@ -39,7 +39,7 @@ export async function sendInviteEmail({ to, role, acceptUrl, invitedByName }) {
 // recipients seeing each other's addresses in `to` is fine.
 export async function sendOrderPlacedEmail({ to, order }) {
   if (!isEmailConfigured) {
-    console.warn(`GMAIL_USER/GMAIL_APP_PASSWORD not set - skipping order notification for order ${order.id}.`);
+    console.warn(`SMTP_HOST/SMTP_USER/SMTP_PASS not set - skipping order notification for order ${order.id}.`);
     return { sent: false };
   }
   if (!to) return { sent: false };
@@ -52,7 +52,7 @@ export async function sendOrderPlacedEmail({ to, order }) {
     .join('');
 
   await transporter.sendMail({
-    from: `"Drevad" <${process.env.GMAIL_USER}>`,
+    from: process.env.EMAIL_FROM,
     to,
     subject: `New order placed - #${order.id.slice(0, 8).toUpperCase()} (₦${Number(order.total).toFixed(2)})`,
     html: `
@@ -95,7 +95,7 @@ const ORDER_STATUS_COPY = {
 // don't get an email.
 export async function sendOrderStatusUpdateEmail({ to, order, status }) {
   if (!isEmailConfigured) {
-    console.warn(`GMAIL_USER/GMAIL_APP_PASSWORD not set - skipping status notification for order ${order.id}.`);
+    console.warn(`SMTP_HOST/SMTP_USER/SMTP_PASS not set - skipping status notification for order ${order.id}.`);
     return { sent: false };
   }
   if (!to) return { sent: false };
@@ -107,7 +107,7 @@ export async function sendOrderStatusUpdateEmail({ to, order, status }) {
   const trackUrl = `${process.env.CLIENT_ORIGIN}/track-order/${order.id}`;
 
   await transporter.sendMail({
-    from: `"Drevad" <${process.env.GMAIL_USER}>`,
+    from: process.env.EMAIL_FROM,
     to,
     subject: `${copy.subject} - #${orderNumber}`,
     html: `
@@ -132,12 +132,12 @@ export async function sendOrderStatusUpdateEmail({ to, order, status }) {
 
 export async function sendPasswordResetEmail({ to, resetUrl }) {
   if (!isEmailConfigured) {
-    console.warn(`GMAIL_USER/GMAIL_APP_PASSWORD not set - skipping password reset email to ${to}.`);
+    console.warn(`SMTP_HOST/SMTP_USER/SMTP_PASS not set - skipping password reset email to ${to}.`);
     return { sent: false };
   }
 
   await transporter.sendMail({
-    from: `"Drevad" <${process.env.GMAIL_USER}>`,
+    from: process.env.EMAIL_FROM,
     to,
     subject: 'Reset your Drevad password',
     html: `

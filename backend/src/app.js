@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import * as Sentry from '@sentry/node';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
@@ -57,6 +58,15 @@ export function createApp() {
   app.use('/api/payments', paymentRoutes);
 
   app.use(notFound);
+  // Reports any error passed via next(err) above to Sentry, then calls
+  // next() itself so it still reaches our own errorHandler for the actual
+  // client response. Requires Sentry.init() to have already run in
+  // instrument.js (imported before this file in server.js) - a no-op guard
+  // here so tests (which never import server.js/instrument.js) don't need a
+  // real DSN configured.
+  if (process.env.SENTRY_DSN) {
+    Sentry.setupExpressErrorHandler(app);
+  }
   app.use(errorHandler);
 
   return app;
